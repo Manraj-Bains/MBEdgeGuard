@@ -183,4 +183,23 @@ public class NinjaTraderBridgeSafetyTests
         Assert.Contains("return \"disagrees\"", analytics, StringComparison.Ordinal);
         Assert.Contains("ConfirmationM1Health != EgSeriesHealth.Healthy", mtf, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void NinjaTrader_sources_only_reference_ErrorCode_NoError_as_enum_member()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader"));
+        foreach (var file in Directory.GetFiles(root, "*.cs"))
+        {
+            var code = StripCommentsAndStrings(File.ReadAllText(file));
+            var matches = Regex.Matches(code, @"\bErrorCode\.([A-Za-z_][A-Za-z0-9_]*)\b");
+            foreach (Match match in matches)
+            {
+                var member = match.Groups[1].Value;
+                Assert.True(
+                    string.Equals(member, "NoError", StringComparison.Ordinal),
+                    $"{Path.GetFileName(file)} uses unsupported ErrorCode.{member}. " +
+                    "Only ErrorCode.NoError is allowed; use EdgeGuard diagnostic strings for internal failures.");
+            }
+        }
+    }
 }

@@ -105,7 +105,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			LookbackDays = lookbackDays;
 			if (primary == null)
 			{
-				LogOnce("primary", "Start", ErrorCode.InvalidInstrument, "Primary instrument is null.");
+				LogOnce("primary", "Start", "InvalidInstrument", "Primary instrument is null.");
 				return;
 			}
 
@@ -222,7 +222,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			catch (Exception ex)
 			{
 				series.Buffer.MarkError("BarsRequest creation failed: " + ex.Message);
-				LogOnce(key, "create", ErrorCode.UserError, ex.Message);
+				LogOnce(key, "create", "ProcessingError", ex.Message);
 			}
 			_requests.Add(series);
 		}
@@ -247,7 +247,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			catch (Exception ex)
 			{
 				series.Buffer.MarkError("BarsRequest.Request failed: " + ex.Message);
-				LogOnce(series.Key, "request", ErrorCode.UserError, ex.Message);
+				LogOnce(series.Key, "request", "ProcessingError", ex.Message);
 				QueueContextUpdate();
 			}
 		}
@@ -269,7 +269,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 						? "BarsRequest failed: " + errorCode.ToString()
 						: errorMessage;
 					series.Buffer.MarkError(msg);
-					LogOnce(series.Key, "callback", errorCode, msg);
+					LogOnce(series.Key, "callback", errorCode.ToString(), msg);
 					QueueContextUpdate();
 					return;
 				}
@@ -284,7 +284,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				catch (Exception ex)
 				{
 					series.Buffer.MarkError("historical bar copy failed: " + ex.Message);
-					LogOnce(series.Key, "copy", ErrorCode.UserError, ex.Message);
+					LogOnce(series.Key, "copy", "ProcessingError", ex.Message);
 				}
 			}
 			QueueContextUpdate();
@@ -316,7 +316,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				catch (Exception ex)
 				{
 					series.Buffer.MarkError("BarsRequest update failed: " + ex.Message);
-					LogOnce(series.Key, "update", ErrorCode.UserError, ex.Message);
+					LogOnce(series.Key, "update", "ProcessingError", ex.Message);
 				}
 			}
 			QueueContextUpdate();
@@ -594,9 +594,9 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			}
 		}
 
-		private void LogOnce(string seriesKey, string stage, ErrorCode code, string message)
+		private void LogOnce(string seriesKey, string stage, string diagnosticCode, string message)
 		{
-			string key = seriesKey + "|" + stage + "|" + code + "|" + message;
+			string key = seriesKey + "|" + stage + "|" + diagnosticCode + "|" + message;
 			DateTime now = DateTime.UtcNow;
 			if (string.Equals(key, _lastLoggedErrorKey, StringComparison.Ordinal) && (now - _lastLoggedErrorUtc).TotalSeconds < 30)
 				return;
@@ -607,7 +607,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				NinjaTrader.Code.Output.Process(
 					string.Format(CultureInfo.InvariantCulture,
 						"[MBEdgeGuard] BarsRequest {0} stage={1} code={2} msg={3}",
-						seriesKey, stage, code, message),
+						seriesKey, stage, diagnosticCode, message),
 					PrintTo.OutputTab1);
 			}
 			catch
