@@ -1,0 +1,315 @@
+﻿{
+    "schemaVersion":  1,
+    "createdAtUtc":  "2026-07-13T08:28:52.9698638Z",
+    "appVersion":  "0.3.0",
+    "analyticsVersion":  "analytics-1.1.0",
+    "strategyVersion":  "strategy-tcp-1.0.0",
+    "barsTimestampConvention":  "CloseTime",
+    "files":  [
+                  {
+                      "path":  "README.txt",
+                      "sha256":  "A8BEEF1179438E686330C2FA8E7802CC2F2F810592D583BD12AB4035C5B32558",
+                      "bytes":  841
+                  },
+                  {
+                      "path":  "config\\research-run-manifest.template.json",
+                      "sha256":  "03F270F344D42759A630A27CE1CF8EA05C8B781E7EF8DC791EEFC4399C6636F5",
+                      "bytes":  548
+                  },
+                  {
+                      "path":  "docs\\ARCHITECTURE.md",
+                      "sha256":  "4C9A905F71F1BAAC75CAFFFEE7CB4451B1D4607625A19CF0563D29A00F07ADAF",
+                      "bytes":  1641
+                  },
+                  {
+                      "path":  "docs\\COMPLETE_PLATFORM_TESTING.md",
+                      "sha256":  "DB28DA2C75EC47B0502125F788EA767E1BBE6920AC6BDB134AA8D8A92C64BE0F",
+                      "bytes":  766
+                  },
+                  {
+                      "path":  "docs\\FINAL_AUDIT.md",
+                      "sha256":  "2B66381636BE166BC42C6D42CE1CFF5C3C2C5B8CA4131D43DC49D36DF21D6D5B",
+                      "bytes":  2746
+                  },
+                  {
+                      "path":  "docs\\FINAL_RESEARCH_STEPS.md",
+                      "sha256":  "66F21A4847F142DE1A2A8DF80A0CE3DB6094A7063FAA44BF6DB797B31208BDBF",
+                      "bytes":  1126
+                  },
+                  {
+                      "path":  "docs\\MANUAL_NINJATRADER_VERIFICATION.md",
+                      "sha256":  "554462B0D1F0B678E17CB60E1E167618D2185A79E8B77E9CCF653FDF76D308FC",
+                      "bytes":  1371
+                  },
+                  {
+                      "path":  "docs\\MARKET_METRICS.md",
+                      "sha256":  "19C8975A7308A6BC6AAB561F31C6CEB24B92EF155B009F25B3A8F723A9BF4730",
+                      "bytes":  2082
+                  },
+                  {
+                      "path":  "docs\\METRIC_VALIDATION.md",
+                      "sha256":  "A497A8CD589FAC95C4E38602D55D3773FF684A3FADA5E1E43C3272EB445CA0DE",
+                      "bytes":  881
+                  },
+                  {
+                      "path":  "docs\\NEWS_CALENDAR.md",
+                      "sha256":  "5999BDFA12343FC7EBB7C5E80CEF40B71B0EC7295F39217DD0990D6EA0E6A893",
+                      "bytes":  427
+                  },
+                  {
+                      "path":  "docs\\PRODUCT.md",
+                      "sha256":  "C3A1D987790DCAA0278C30239887043815D8A3B083126F4986EFE3881C601ED8",
+                      "bytes":  511
+                  },
+                  {
+                      "path":  "docs\\RELEASE.md",
+                      "sha256":  "B613810655E724D91CEB048551AA05D90BC7809ABF0FEF7BAAB3639983BA2DBF",
+                      "bytes":  1204
+                  },
+                  {
+                      "path":  "docs\\RESEARCH_METHOD.md",
+                      "sha256":  "2A08CAD178FC7DCC1436922E49594F1ACC2D0C6091F4BFF917A259051C28A90E",
+                      "bytes":  805
+                  },
+                  {
+                      "path":  "docs\\RISK_ENGINE.md",
+                      "sha256":  "A3556D8D6EA91109D7A4C2C8B2F2C126BCCED41B6F08A88BB84B434820E6904F",
+                      "bytes":  402
+                  },
+                  {
+                      "path":  "docs\\ROADMAP.md",
+                      "sha256":  "059769B23229F72340900B92E90599CABE3E538BABED90399800CDF4F023961E",
+                      "bytes":  813
+                  },
+                  {
+                      "path":  "docs\\SECURITY.md",
+                      "sha256":  "DF8DF154F399B0FD382CF693BC8E6142A4791CDB1D81DB9013C9C985389795ED",
+                      "bytes":  1307
+                  },
+                  {
+                      "path":  "docs\\VALIDATION_GATES.md",
+                      "sha256":  "9834DA1E8E5D38F033FCB2EA0A6EAABC98F5A47FC0EDA4EC221138ACCD340D6B",
+                      "bytes":  557
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Analytics.dll",
+                      "sha256":  "7F89915B2E5242E6C103EE774F87BCBF69220E6FA2155107607F3FB62C867143",
+                      "bytes":  31744
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Analytics.pdb",
+                      "sha256":  "AC9740582FD19F4674D8D99DD1127BD954586228B559C0F6A575FE55774086CC",
+                      "bytes":  19088
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Host.deps.json",
+                      "sha256":  "04D1888572312737E6B972BB8B07C1CC51AFE236385DE0C2ADEE8DCB6E310A7A",
+                      "bytes":  5005
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Host.dll",
+                      "sha256":  "35552B826F5E79CAF1CCCAC9CE25C4D3651FEE83315711362E9B6729BBD54633",
+                      "bytes":  99840
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Host.exe",
+                      "sha256":  "8A9C14F15A2299BB5FBB950B04DF8D0F8C36C8B5A1C8909A254007FCDE22E886",
+                      "bytes":  162304
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Host.pdb",
+                      "sha256":  "F4C305260A420C4C6F13300901F4AC580897E36782E07C1525CDBBE8692E56FE",
+                      "bytes":  41036
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Host.runtimeconfig.json",
+                      "sha256":  "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3",
+                      "bytes":  519
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.NewsCalendar.dll",
+                      "sha256":  "2F91E4B1B293894478E1215262C8B33B1660D94A461DAF9490C6EFF46D5A9508",
+                      "bytes":  12800
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.NewsCalendar.pdb",
+                      "sha256":  "4A9609AA8C1EBE3A72DB7D1414A8C5FEFE4D58D056A1B78E8E5D0066C70449F1",
+                      "bytes":  13876
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Research.dll",
+                      "sha256":  "2852D85569FE4611963DEABAC8C6D41FC858AAB6312541B2D0DC9A52D6A7F1C3",
+                      "bytes":  21504
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Research.pdb",
+                      "sha256":  "56597226857026448E4D2B7E871948001195A28B32E362C2C51DBBE5DD768CA3",
+                      "bytes":  16628
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Risk.dll",
+                      "sha256":  "9B489C9BB6D44FF0201D28B4284AFDBEF6C589B36A2509D48CBE2F66FC647CCC",
+                      "bytes":  11776
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Risk.pdb",
+                      "sha256":  "DB464A4C47F1A3B3A56DBF6C0CFE5C8EAFC75D9C7F1932B413FB47962A0485F3",
+                      "bytes":  13256
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Validation.dll",
+                      "sha256":  "1206DFB7024F2C287CE3DBDA88EBB20B1CA9EC3A560307E2DCF60F69FA39B29B",
+                      "bytes":  20480
+                  },
+                  {
+                      "path":  "host\\EdgeGuard.Validation.pdb",
+                      "sha256":  "CE7B8BDA4148127F16DF64488F9A6C57124850C6D4B5713B769A1293ACDD53F9",
+                      "bytes":  15904
+                  },
+                  {
+                      "path":  "host\\Microsoft.Web.WebView2.Core.dll",
+                      "sha256":  "24B1A6BE3A7956E00D0509D4EAEBF08E418FC219E964B6C269D2E04439333685",
+                      "bytes":  698208
+                  },
+                  {
+                      "path":  "host\\Microsoft.Web.WebView2.Core.xml",
+                      "sha256":  "8684CD74000C77533E563785208308ADA63808DA85825206856CAB11A9EEFFCE",
+                      "bytes":  612031
+                  },
+                  {
+                      "path":  "host\\Microsoft.Web.WebView2.WinForms.dll",
+                      "sha256":  "FA6B956E42CBC9368D57E062E819D1DC65BDEA5F67F3BBF2C004C3E88A3C222B",
+                      "bytes":  39264
+                  },
+                  {
+                      "path":  "host\\Microsoft.Web.WebView2.WinForms.xml",
+                      "sha256":  "6A8EC199373824FDEBCEDA7B3D780D0B31C82EDCEAE04D92391027C971DEA6C2",
+                      "bytes":  41869
+                  },
+                  {
+                      "path":  "host\\Microsoft.Web.WebView2.Wpf.dll",
+                      "sha256":  "04151E577D83C6FE7A1BD1DC402B49DB53DDBD1C48F031AFC094B847B551BCA6",
+                      "bytes":  84320
+                  },
+                  {
+                      "path":  "host\\Microsoft.Web.WebView2.Wpf.xml",
+                      "sha256":  "3C68C150D60D39FBBE8B0801FFE773D353B211988ECA095671BB3FC8192643C3",
+                      "bytes":  143232
+                  },
+                  {
+                      "path":  "host\\runtimes\\win-arm64\\native\\WebView2Loader.dll",
+                      "sha256":  "EEF3EBA85D4C28EEBDDF966F016B1B43DF1EE584573210C5A6EB9483387467C4",
+                      "bytes":  151904
+                  },
+                  {
+                      "path":  "host\\runtimes\\win-x64\\native\\WebView2Loader.dll",
+                      "sha256":  "239A9D6614A6CFADE62B47CDB0BE36E3069EEDC438C3E0647A9E7B7C84EF6EA0",
+                      "bytes":  164192
+                  },
+                  {
+                      "path":  "host\\runtimes\\win-x86\\native\\WebView2Loader.dll",
+                      "sha256":  "5388B73B5CA00F1FAF2A569CD923FDFF00E316A254EF6DF9FBA240E3839A2C45",
+                      "bytes":  124768
+                  },
+                  {
+                      "path":  "host\\ui\\favicon.svg",
+                      "sha256":  "DC087329FBAA0014348930F73D78A6729434DF762A8C6F5EE298751356948C60",
+                      "bytes":  306
+                  },
+                  {
+                      "path":  "host\\ui\\icons.svg",
+                      "sha256":  "B45FA506195CFCDEF406BA9F0C77B36DDC1A7C224040926EC70ABC2FDEA7B93A",
+                      "bytes":  5031
+                  },
+                  {
+                      "path":  "host\\ui\\index.html",
+                      "sha256":  "12D75CC5892403D44E3675AC02A3A4BE62C3BE01511A6C34BAC06723DCD8C832",
+                      "bytes":  465
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-8JKo_dlC.css",
+                      "sha256":  "78BC4AB344BBA372594AF48E70C6AEFC13040C429913862818D1C5262B204183",
+                      "bytes":  11426
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-BDSP2H-c.js",
+                      "sha256":  "9846A1EDAEBA9E9A19F9357DF14BF5CCF146973BF679DAFB0265D4CB130D44C3",
+                      "bytes":  282251
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-BmM86P_k.css",
+                      "sha256":  "24B02810AB89792AC60AE081FDDBBFBA77DFE67EA6201A4B8FAFA86BA14EAC23",
+                      "bytes":  12056
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-BPZvILf2.css",
+                      "sha256":  "7CDE4D77FAA8C4BA0F1108515CEDDBE71EE64D7BD68F89878E78EDA97BAA4660",
+                      "bytes":  10996
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-C6rt2ram.js",
+                      "sha256":  "600E6E73B5542F241578A6E5F65495C2CB9FDB85C96D69EB5AAA5C5136D8AB6E",
+                      "bytes":  292534
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-CGVZHOQc.js",
+                      "sha256":  "BBA6A98F56BAFA52CCC2416A5C1FAFC4B9AA13F378F587927C228FDCBFC5B6A5",
+                      "bytes":  279076
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-DF4gwwN3.js",
+                      "sha256":  "FC5BFF28AE0AB3BC709C95DAF43EE66FF363DB57AD2D10218080312B559475FA",
+                      "bytes":  266508
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-Djd4o852.js",
+                      "sha256":  "CBC3FE32D8B40CACBCDAD74A349ED15627073169E6F7869436586582990FAE66",
+                      "bytes":  272288
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-DYEXzSWp.css",
+                      "sha256":  "52F09CFB680ED0E39DE6B0375B7C92778441AE9A9C76966C625D7FDC82961186",
+                      "bytes":  11793
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-kcWZFWKg.js",
+                      "sha256":  "9CE8B02842AD91E0A419238E1A6102DA6CED3313503346D94C123BD357A36BD7",
+                      "bytes":  270290
+                  },
+                  {
+                      "path":  "host\\ui\\assets\\index-trywm6BW.css",
+                      "sha256":  "346B82A362673C4836FAB53555876E4D5140CD3C5477395D070FF09D0ABC9856",
+                      "bytes":  11426
+                  },
+                  {
+                      "path":  "ninjatrader\\MBEdgeGuardAnalytics.cs",
+                      "sha256":  "DF2504F1095D9B8A6ACA852BC16C77C4884A79A9FEFE6D83029D48D19B459BFE",
+                      "bytes":  9038
+                  },
+                  {
+                      "path":  "ninjatrader\\MBEdgeGuardBridge.cs",
+                      "sha256":  "6934681000BAE21B35896A8DF92F9EED0A41FA2448AC05C970D943A71A511AA8",
+                      "bytes":  55782
+                  },
+                  {
+                      "path":  "ninjatrader\\MBEdgeGuardModels.cs",
+                      "sha256":  "66E77EA3873DC7AC8933E56861A924AB1CF86A84BA1FE858DB40F8FCA0AD1FC0",
+                      "bytes":  11107
+                  },
+                  {
+                      "path":  "ninjatrader\\MBEdgeGuardMultiTimeframe.cs",
+                      "sha256":  "B99E41966CCC5452ECE592AA1E86E345C1E8A566D1F8C21A4F0F695BC6D58195",
+                      "bytes":  24891
+                  },
+                  {
+                      "path":  "ninjatrader\\MBEdgeGuardResearchStrategy.cs",
+                      "sha256":  "A3A12A75DD7EEA28ADBC0191E6F52869EF1800F0CD207B60E339D5C32C53E2A3",
+                      "bytes":  7454
+                  },
+                  {
+                      "path":  "ninjatrader\\README.md",
+                      "sha256":  "3631566162630C929D948B13A709B1F84DC18A76CD1B589159CEE0EEAF3445CB",
+                      "bytes":  1058
+                  }
+              ]
+}

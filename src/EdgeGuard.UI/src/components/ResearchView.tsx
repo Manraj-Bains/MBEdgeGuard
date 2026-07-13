@@ -1,4 +1,5 @@
-import type { AppSettings } from '../protocol/schema';
+import type { AppSettings, Snapshot } from '../protocol/schema';
+import { MetricValidationPanel } from './MetricValidationPanel';
 import styles from './SettingsView.module.css';
 
 interface ResearchViewProps {
@@ -6,6 +7,8 @@ interface ResearchViewProps {
   onChange: (next: AppSettings) => void;
   sourceLabel: string;
   validationStatus?: string | null;
+  snapshot?: Snapshot | null;
+  appVersion?: string;
 }
 
 export function ResearchView({
@@ -13,9 +16,15 @@ export function ResearchView({
   onChange,
   sourceLabel,
   validationStatus,
+  snapshot = null,
+  appVersion = '0.3.0',
 }: ResearchViewProps) {
   const canEnable =
     settings.humanReviewedResearch && settings.researchReportJson.trim().length > 0;
+
+  const formingNote = snapshot?.context?.series?.some((s) => s.currentFormingEndUtc)
+    ? 'Current bar is still forming — confirmed analytics use completed bars only.'
+    : null;
 
   return (
     <section className={styles.panel} aria-label="Research">
@@ -25,6 +34,8 @@ export function ResearchView({
         explicitly activated. Historical results do not guarantee future results. Profitability
         has not been established.
       </p>
+
+      {formingNote ? <p className={styles.hint}>{formingNote}</p> : null}
 
       <div className={styles.row}>
         <div>
@@ -37,9 +48,18 @@ export function ResearchView({
       <div className={styles.row}>
         <div>
           <div className={styles.label}>Analytics version</div>
-          <div className={styles.hint}>analytics-1.0.0</div>
+          <div className={styles.hint}>analytics-1.1.0</div>
         </div>
         <div className={styles.hint}>{validationStatus ?? 'no activation'}</div>
+      </div>
+
+      <div className={styles.row}>
+        <div>
+          <div className={styles.label}>Bar timestamp convention</div>
+          <div className={styles.hint}>
+            {snapshot?.context?.barsTimestampConvention ?? 'CloseTime'} (NT GetTime = bar end)
+          </div>
+        </div>
       </div>
 
       <label className={styles.row}>
@@ -93,9 +113,12 @@ export function ResearchView({
           checked={settings.evidenceGuidanceEnabled}
           disabled={!canEnable}
           onChange={(e) => {
-            if (e.target.checked && !window.confirm(
-              'Enable evidence-gated guidance? This does not place orders. Only unlocks SETUP ELIGIBLE when validation gates pass.',
-            )) {
+            if (
+              e.target.checked &&
+              !window.confirm(
+                'Enable evidence-gated guidance? This does not place orders. Only unlocks SETUP ELIGIBLE when validation gates pass.',
+              )
+            ) {
               return;
             }
             onChange({ ...settings, evidenceGuidanceEnabled: e.target.checked });
@@ -108,6 +131,14 @@ export function ResearchView({
         Validate offline with <code>npm run research:validate -- path\to\report.json</code>.
         Mock setup-eligible states remain DEMO — NOT VALIDATED TRADING ADVICE.
       </p>
+
+      <p className={styles.hint}>
+        Strategy Analyzer steps: baseline → commissions/slippage → in-sample → untouched OOS →
+        walk-forward → sensitivity → long/short and session/volatility splits → export → import →
+        human review → explicit activation. See docs/FINAL_RESEARCH_STEPS.md.
+      </p>
+
+      <MetricValidationPanel snapshot={snapshot} appVersion={appVersion} />
     </section>
   );
 }

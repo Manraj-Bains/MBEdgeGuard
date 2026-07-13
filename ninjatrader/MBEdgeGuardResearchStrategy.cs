@@ -31,6 +31,9 @@ namespace NinjaTrader.NinjaScript.Strategies
 				Description = @"ANALYZER-ONLY MB EdgeGuard research strategy. Do NOT enable on a live chart or account. Realtime new entries are refused.";
 				Name = "MBEdgeGuardResearchStrategy";
 				Calculate = Calculate.OnBarClose;
+				// Closed-bar parity with the live bridge: OnBarClose only uses completed bars.
+				// Live MTF uses CloseTime GetTime + EndUtc <= effectiveMarketTime (see EgBarIntervalSemantics).
+				// Unavoidable difference: Analyzer primary series is chart bars; live uses BarsRequest multi-TF.
 				EntriesPerDirection = 1;
 				EntryHandling = EntryHandling.AllEntries;
 				IsExitOnSessionCloseStrategy = true;

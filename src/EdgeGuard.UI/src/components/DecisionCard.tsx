@@ -41,6 +41,10 @@ export function DecisionCard({
       <h1 className={styles.headline}>{headline}</h1>
       <p className={styles.explanation}>{explanation}</p>
 
+      {whatToWaitFor.includes('Current bar is still forming.') && (
+        <p className={styles.disabledNote}>Current bar is still forming.</p>
+      )}
+
       {state === 'ready' && (
         <div className={styles.disclaimer} data-testid="ready-disclaimer">
           DEMO — NOT VALIDATED TRADING ADVICE
@@ -98,7 +102,12 @@ export function decisionFromSnapshot(
     state: snapshot.decision.state,
     headline: snapshot.decision.headline,
     explanation: snapshot.decision.explanation,
-    whatToWaitFor: snapshot.decision.whatToWaitFor,
+    whatToWaitFor: [
+      ...snapshot.decision.whatToWaitFor,
+      ...(snapshot.context?.series?.some((s) => s.currentFormingEndUtc)
+        ? ['Current bar is still forming.']
+        : []),
+    ],
     blockers: snapshot.decision.blockers,
   };
 }

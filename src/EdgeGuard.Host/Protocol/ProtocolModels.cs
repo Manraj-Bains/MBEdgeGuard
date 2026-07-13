@@ -211,6 +211,15 @@ public sealed class MarketContextInfo
     [JsonPropertyName("contextReadyReason")]
     public string? ContextReadyReason { get; set; }
 
+    [JsonPropertyName("barsTimestampConvention")]
+    public string? BarsTimestampConvention { get; set; }
+
+    [JsonPropertyName("effectiveMarketTimeUtc")]
+    public DateTimeOffset? EffectiveMarketTimeUtc { get; set; }
+
+    [JsonPropertyName("analyticsCalculatedAtUtc")]
+    public DateTimeOffset? AnalyticsCalculatedAtUtc { get; set; }
+
     [JsonPropertyName("vwapUnavailableReason")]
     public string? VwapUnavailableReason { get; set; }
 
@@ -298,8 +307,20 @@ public sealed class SeriesDiagnosticsInfo
     [JsonPropertyName("latestCompletedBarUtc")]
     public DateTimeOffset? LatestCompletedBarUtc { get; set; }
 
+    [JsonPropertyName("currentFormingStartUtc")]
+    public DateTimeOffset? CurrentFormingStartUtc { get; set; }
+
+    [JsonPropertyName("currentFormingEndUtc")]
+    public DateTimeOffset? CurrentFormingEndUtc { get; set; }
+
     [JsonPropertyName("latestRealtimeUpdateUtc")]
     public DateTimeOffset? LatestRealtimeUpdateUtc { get; set; }
+
+    [JsonPropertyName("effectiveMarketTimeUtc")]
+    public DateTimeOffset? EffectiveMarketTimeUtc { get; set; }
+
+    [JsonPropertyName("barsTimestampConvention")]
+    public string? BarsTimestampConvention { get; set; }
 
     [JsonPropertyName("callbackErrorCode")]
     public string? CallbackErrorCode { get; set; }

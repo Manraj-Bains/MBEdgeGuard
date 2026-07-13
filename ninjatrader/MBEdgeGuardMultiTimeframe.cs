@@ -32,13 +32,17 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 		public DateTime? FirstBarUtc;
 		public DateTime? LatestBarUtc;
 		public DateTime? LatestCompletedBarUtc;
+		public DateTime? CurrentFormingStartUtc;
+		public DateTime? CurrentFormingEndUtc;
 		public DateTime? LatestRealtimeUpdateUtc;
+		public DateTime? EffectiveMarketTimeUtc;
 		public string CallbackErrorCode;
 		public string CallbackErrorMessage;
 		public string ProcessingError;
 		public string StaleReason;
 		public string GapWarning;
 		public bool AnalyticsReady;
+		public string BarsTimestampConvention = EgAnalyticsVersions.BarsTimestampConvention;
 	}
 
 	public sealed class EgMultiTimeframeSnapshot
@@ -62,6 +66,10 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 		public string ConfirmationInstrument;
 		public string ConfirmationAgreement = "unavailable";
 		public string ConfirmationUnavailableReason;
+		public DateTime? EffectiveMarketTimeUtc;
+		public DateTime? AnalyticsCalculatedAtUtc;
+		public string BarsTimestampConvention = EgAnalyticsVersions.BarsTimestampConvention;
+		public string AnalyticsVersion = EgAnalyticsVersions.AnalyticsVersion;
 		public bool ContextReady;
 		public string ContextReadyReason;
 		public string VwapUnavailableReason;
@@ -90,8 +98,17 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 		private int _lookbackDays = 30;
 		private string _lastLoggedErrorKey = string.Empty;
 		private DateTime _lastLoggedErrorUtc = DateTime.MinValue;
+		private DateTime? _marketDataTimeUtc;
 
 		public event EventHandler ContextUpdated;
+
+		/// <summary>
+		/// Prefer Level 1 / market-data time over wall clock when classifying completed vs forming.
+		/// </summary>
+		public void NotifyMarketDataTime(DateTime marketDataTimeUtc)
+		{
+			_marketDataTimeUtc = EgBarIntervalSemantics.NormalizeToUtc(marketDataTimeUtc);
+		}
 
 		public int LookbackDays
 		{
@@ -192,7 +209,7 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 		{
 			SeriesRequest series = new SeriesRequest();
 			series.Key = key;
-			series.Buffer = new EgBarSeriesBuffer(capacity, minBars);
+			series.Buffer = new EgBarSeriesBuffer(capacity, minBars, minutes);
 			series.Buffer.MarkLoading();
 			series.Minutes = minutes;
 			series.Instrument = instrument;
@@ -324,28 +341,57 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 
 		private void CopyCompletedBars(SeriesRequest series, bool fromHistorical)
 		{
-			if (series == null || series.Request == null || series.Request.Bars == null)
+			if (series == null || series.Request == null || series.Request.Bars == null || series.Buffer == null)
 				return;
 
-			// Last bar may be in-progress; only copy completed bars (Count - 1).
-			int completedCount = Math.Max(0, series.Request.Bars.Count - 1);
-			for (int i = series.NextIndex; i < completedCount; i++)
+			DateTime effectiveMarket = ResolveEffectiveMarketTime();
+			int count = series.Request.Bars.Count;
+			if (count <= 0)
+			{
+				series.Buffer.TryFinalizeForming(effectiveMarket);
+				return;
+			}
+
+			if (fromHistorical)
+			{
+				series.Buffer.Clear();
+				series.Buffer.MarkLoading();
+				series.NextIndex = 0;
+			}
+
+			// Re-process from NextIndex through the last bar. Always include the last bar so
+			// forming OHLC updates and time-based completion are applied (Count-1 alone is unsafe).
+			int from = series.NextIndex;
+			if (from > count)
+				from = 0;
+			if (from == count && count > 0)
+				from = count - 1;
+
+			for (int i = from; i < count; i++)
 			{
 				EgOhlcvBar bar = new EgOhlcvBar();
-				DateTime localTime = series.Request.Bars.GetTime(i);
-				bar.StartUtc = localTime.ToUniversalTime();
-				bar.EndUtc = bar.StartUtc.AddMinutes(series.Minutes);
+				DateTime sourceTime = series.Request.Bars.GetTime(i);
+				// CloseTime convention: GetTime is bar END (chart label).
+				EgBarIntervalSemantics.IntervalFromCloseTime(sourceTime, series.Minutes, out bar.StartUtc, out bar.EndUtc);
 				bar.Open = series.Request.Bars.GetOpen(i);
 				bar.High = series.Request.Bars.GetHigh(i);
 				bar.Low = series.Request.Bars.GetLow(i);
 				bar.Close = series.Request.Bars.GetClose(i);
 				bar.Volume = (long)series.Request.Bars.GetVolume(i);
-				bar.IsComplete = true;
-				series.Buffer.TryAddCompleted(bar);
+				series.Buffer.Ingest(bar, effectiveMarket);
 			}
-			series.NextIndex = completedCount;
-			if (!fromHistorical)
-				series.Buffer.NoteRealtimeUpdate(DateTime.UtcNow);
+
+			series.Buffer.TryFinalizeForming(effectiveMarket);
+			// Leave the last index eligible for re-sync on the next update (forming OHLC).
+			series.NextIndex = Math.Max(0, count - 1);
+			series.Buffer.NoteRealtimeUpdate(effectiveMarket);
+		}
+
+		private DateTime ResolveEffectiveMarketTime()
+		{
+			if (_marketDataTimeUtc.HasValue)
+				return _marketDataTimeUtc.Value;
+			return DateTime.UtcNow;
 		}
 
 		private void QueueContextUpdate()
@@ -378,6 +424,10 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				SeriesRequest confM5 = GetSeries("confirmation5m");
 
 				EgMultiTimeframeSnapshot result = new EgMultiTimeframeSnapshot();
+				result.EffectiveMarketTimeUtc = ResolveEffectiveMarketTime();
+				result.AnalyticsCalculatedAtUtc = DateTime.UtcNow;
+				result.BarsTimestampConvention = EgAnalyticsVersions.BarsTimestampConvention;
+				result.AnalyticsVersion = EgAnalyticsVersions.AnalyticsVersion;
 				result.M1Health = HealthOf(m1);
 				result.M5Health = HealthOf(m5);
 				result.M15Health = HealthOf(m15);
@@ -541,8 +591,12 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			d.MinimumBarsRequired = series.Buffer != null ? series.Buffer.MinimumBarsRequired : 20;
 			d.FirstBarUtc = series.Buffer != null ? series.Buffer.FirstBarUtc : null;
 			d.LatestCompletedBarUtc = series.Buffer != null ? series.Buffer.LatestCompletedBarUtc : null;
+			d.CurrentFormingStartUtc = series.Buffer != null ? series.Buffer.CurrentFormingStartUtc : null;
+			d.CurrentFormingEndUtc = series.Buffer != null ? series.Buffer.CurrentFormingEndUtc : null;
 			d.LatestBarUtc = d.LatestCompletedBarUtc;
 			d.LatestRealtimeUpdateUtc = series.Buffer != null ? series.Buffer.LatestRealtimeUpdateUtc : null;
+			d.EffectiveMarketTimeUtc = series.Buffer != null ? series.Buffer.EffectiveMarketTimeUtc : null;
+			d.BarsTimestampConvention = EgAnalyticsVersions.BarsTimestampConvention;
 			d.CallbackErrorCode = series.LastCallbackErrorCode;
 			d.CallbackErrorMessage = series.LastCallbackErrorMessage;
 			d.ProcessingError = series.Buffer != null ? series.Buffer.LastError : null;

@@ -108,6 +108,9 @@ export function TechnicalDetails({
           series.health ?? '',
           `bars ${series.barsLoaded ?? 0}/${series.minimumBarsRequired ?? '?'}`,
           series.latestCompletedBarUtc ? `completed ${series.latestCompletedBarUtc}` : '',
+          series.currentFormingEndUtc
+            ? `forming ${series.currentFormingStartUtc ?? '?'}→${series.currentFormingEndUtc}`
+            : '',
           series.latestRealtimeUpdateUtc ? `rt ${series.latestRealtimeUpdateUtc}` : '',
           series.callbackErrorMessage ? `callback ${series.callbackErrorMessage}` : '',
           series.processingError ? `proc ${series.processingError}` : '',

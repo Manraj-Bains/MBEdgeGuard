@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "type": "research-run-manifest-template",
+  "strategyVersion": "strategy-tcp-1.0.0",
+  "analyticsVersion": "analytics-1.1.0",
+  "instrument": "",
+  "dataType": "",
+  "sessionTemplate": "",
+  "dateRanges": {
+    "inSample": { "from": "", "to": "" },
+    "outOfSample": { "from": "", "to": "" }
+  },
+  "commissions": null,
+  "slippage": null,
+  "parameters": {},
+  "exportFilenames": [],
+  "notes": "",
+  "disclaimer": "Template only. Fill with real Analyzer exports. Profitability is not established."
+}

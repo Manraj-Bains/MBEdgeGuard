@@ -34,7 +34,9 @@
     "build:dotnet": "dotnet build MBEdgeGuard.sln -c Release",
     "build": "npm run build:ui && npm run build:dotnet",
     "checkpoint2:verify": "npm run typecheck && npm run test && npm run build",
-    "complete:verify": "npm run typecheck && npm run test && npm run build"
+    "complete:verify": "npm run typecheck && npm run test && npm run build",
+    "release:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-local.ps1",
+    "diagnostics:export": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Write-Host 'Use Research Metric Validation Export in the UI for metric reports.'\""
   },
   "devDependencies": {
     "concurrently": "^9.2.0",

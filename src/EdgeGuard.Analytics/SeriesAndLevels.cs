@@ -249,7 +249,9 @@ public static class ConfirmationContext
 
 public static class AnalyticsVersions
 {
-    public const string AnalyticsVersion = "analytics-1.0.0";
+    public const string AnalyticsVersion = "analytics-1.1.0";
     public const string StrategyFamily = "trend-continuation-pullback";
     public const string StrategyVersion = "strategy-tcp-1.0.0";
+    /// <summary>NinjaTrader minute BarsRequest GetTime = close/end timestamp.</summary>
+    public const string BarsTimestampConvention = "CloseTime";
 }

@@ -69,3 +69,15 @@
   margin-bottom: 16px;
   resize: vertical;
 }
+
+.button {
+  appearance: none;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -126,6 +126,8 @@ export default function App() {
             <ResearchView
               settings={settings}
               onChange={setSettings}
+              snapshot={snapshot}
+              appVersion="0.3.0"
               sourceLabel={
                 source === 'ninjatrader'
                   ? 'NINJATRADER DATA'

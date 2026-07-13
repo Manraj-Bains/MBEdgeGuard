@@ -494,6 +494,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 					next.ConnectionState = _ntConnected ? "live" : "offline";
 					next.Provider = string.IsNullOrEmpty(_connectionProvider) ? "NinjaTrader" : _connectionProvider;
 
+					if (_mtf != null)
+						_mtf.NotifyMarketDataTime(next.MarketDataTimeUtc.Value);
+
 					if (bid.HasValue) next.Bid = bid;
 					if (ask.HasValue) next.Ask = ask;
 					if (last.HasValue) next.Last = last;
@@ -1268,6 +1271,10 @@ namespace NinjaTrader.NinjaScript.AddOns
 			sb.Append("\"strategyVersion\":\"").Append(Esc(EgAnalyticsVersions.StrategyVersion)).Append("\",");
 			sb.Append("\"contextReady\":").Append(context.ContextReady ? "true" : "false").Append(',');
 			sb.Append("\"contextReadyReason\":\"").Append(Esc(context.ContextReadyReason ?? string.Empty)).Append("\",");
+			sb.Append("\"analyticsVersion\":\"").Append(Esc(context.AnalyticsVersion ?? EgAnalyticsVersions.AnalyticsVersion)).Append("\",");
+			sb.Append("\"barsTimestampConvention\":\"").Append(Esc(context.BarsTimestampConvention ?? EgAnalyticsVersions.BarsTimestampConvention)).Append("\",");
+			AppendNullableDate(sb, "effectiveMarketTimeUtc", context.EffectiveMarketTimeUtc);
+			AppendNullableDate(sb, "analyticsCalculatedAtUtc", context.AnalyticsCalculatedAtUtc);
 			sb.Append("\"seriesHealth\":{");
 			sb.Append("\"m1\":\"").Append(HealthWire(context.M1Health)).Append("\",");
 			sb.Append("\"m5\":\"").Append(HealthWire(context.M5Health)).Append("\",");
@@ -1343,7 +1350,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 				AppendNullableDate(sb, "requestCompletedUtc", d.RequestCompletedUtc);
 				AppendNullableDate(sb, "firstBarUtc", d.FirstBarUtc);
 				AppendNullableDate(sb, "latestCompletedBarUtc", d.LatestCompletedBarUtc);
+				AppendNullableDate(sb, "currentFormingStartUtc", d.CurrentFormingStartUtc);
+				AppendNullableDate(sb, "currentFormingEndUtc", d.CurrentFormingEndUtc);
 				AppendNullableDate(sb, "latestRealtimeUpdateUtc", d.LatestRealtimeUpdateUtc);
+				AppendNullableDate(sb, "effectiveMarketTimeUtc", d.EffectiveMarketTimeUtc);
+				sb.Append("\"barsTimestampConvention\":\"").Append(Esc(d.BarsTimestampConvention ?? EgAnalyticsVersions.BarsTimestampConvention)).Append("\",");
 				AppendNullableString(sb, "callbackErrorCode", d.CallbackErrorCode);
 				AppendNullableString(sb, "callbackErrorMessage", d.CallbackErrorMessage);
 				AppendNullableString(sb, "processingError", d.ProcessingError);
