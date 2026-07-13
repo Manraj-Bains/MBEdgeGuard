@@ -30,6 +30,9 @@ public sealed class SnapshotMessage
 
     [JsonPropertyName("risk")]
     public RiskInfo Risk { get; set; } = new();
+
+    [JsonPropertyName("bridge")]
+    public BridgeInfo? Bridge { get; set; }
 }
 
 public sealed class HeartbeatMessage
@@ -91,17 +94,26 @@ public sealed class MarketInfo
     [JsonPropertyName("instrument")]
     public string Instrument { get; set; } = string.Empty;
 
+    [JsonPropertyName("tickSize")]
+    public decimal? TickSize { get; set; }
+
     [JsonPropertyName("last")]
-    public decimal Last { get; set; }
+    public decimal? Last { get; set; }
 
     [JsonPropertyName("bid")]
-    public decimal Bid { get; set; }
+    public decimal? Bid { get; set; }
 
     [JsonPropertyName("ask")]
-    public decimal Ask { get; set; }
+    public decimal? Ask { get; set; }
+
+    [JsonPropertyName("lastTradeVolume")]
+    public long? LastTradeVolume { get; set; }
 
     [JsonPropertyName("sessionVolume")]
-    public long SessionVolume { get; set; }
+    public long? SessionVolume { get; set; }
+
+    [JsonPropertyName("marketDataTimeUtc")]
+    public DateTimeOffset? MarketDataTimeUtc { get; set; }
 
     [JsonPropertyName("direction")]
     public string Direction { get; set; } = "unclear";
@@ -139,14 +151,32 @@ public sealed class RiskInfo
     [JsonPropertyName("accountName")]
     public string? AccountName { get; set; }
 
+    [JsonPropertyName("accountProvider")]
+    public string? AccountProvider { get; set; }
+
+    [JsonPropertyName("accountStatus")]
+    public string? AccountStatus { get; set; }
+
     [JsonPropertyName("position")]
     public string Position { get; set; } = "flat";
 
     [JsonPropertyName("quantity")]
     public int Quantity { get; set; }
 
+    [JsonPropertyName("averagePrice")]
+    public decimal? AveragePrice { get; set; }
+
     [JsonPropertyName("unrealizedPnl")]
     public decimal? UnrealizedPnl { get; set; }
+
+    [JsonPropertyName("realizedPnl")]
+    public decimal? RealizedPnl { get; set; }
+
+    [JsonPropertyName("workingOrderCount")]
+    public int? WorkingOrderCount { get; set; }
+
+    [JsonPropertyName("latestExecution")]
+    public string? LatestExecution { get; set; }
 
     [JsonPropertyName("bufferRemaining")]
     public decimal? BufferRemaining { get; set; }
@@ -156,6 +186,27 @@ public sealed class RiskInfo
 
     [JsonPropertyName("suggestedContracts")]
     public int? SuggestedContracts { get; set; }
+}
+
+public sealed class BridgeInfo
+{
+    [JsonPropertyName("configured")]
+    public bool Configured { get; set; }
+
+    [JsonPropertyName("running")]
+    public bool Running { get; set; }
+
+    [JsonPropertyName("dashboardConnected")]
+    public bool DashboardConnected { get; set; }
+
+    [JsonPropertyName("instrumentSubscribed")]
+    public bool InstrumentSubscribed { get; set; }
+
+    [JsonPropertyName("accountSubscribed")]
+    public bool AccountSubscribed { get; set; }
+
+    [JsonPropertyName("lastError")]
+    public string? LastError { get; set; }
 }
 
 public sealed class HostToUiEnvelope

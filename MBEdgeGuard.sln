@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdgeGuard.Host.Tests", "tes
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdgeGuard.MockBridge.Tests", "tests\EdgeGuard.MockBridge.Tests\EdgeGuard.MockBridge.Tests.csproj", "{FDB45DC7-877D-4A82-BB7A-AE0C47F7FD0E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdgeGuard.NinjaTraderBridge.Tests", "tests\EdgeGuard.NinjaTraderBridge.Tests\EdgeGuard.NinjaTraderBridge.Tests.csproj", "{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -75,6 +77,18 @@ Global
 		{FDB45DC7-877D-4A82-BB7A-AE0C47F7FD0E}.Release|x64.Build.0 = Release|Any CPU
 		{FDB45DC7-877D-4A82-BB7A-AE0C47F7FD0E}.Release|x86.ActiveCfg = Release|Any CPU
 		{FDB45DC7-877D-4A82-BB7A-AE0C47F7FD0E}.Release|x86.Build.0 = Release|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Debug|x64.Build.0 = Debug|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Debug|x86.Build.0 = Debug|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Release|x64.ActiveCfg = Release|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Release|x64.Build.0 = Release|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Release|x86.ActiveCfg = Release|Any CPU
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -84,5 +98,6 @@ Global
 		{143409E0-8DDF-4F1C-B721-D6225B96B10F} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{79E1D0F7-7C09-4BE9-9FC4-78CA45EB2F92} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{FDB45DC7-877D-4A82-BB7A-AE0C47F7FD0E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{6E7F0AA8-2621-4C7C-9CD9-6FCD39343894} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

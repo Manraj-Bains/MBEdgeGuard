@@ -108,6 +108,56 @@ public class MessageValidatorTests
         Assert.Equal(0, result.Snapshot.Risk.Quantity);
         Assert.Null(result.Snapshot.Risk.SuggestedContracts);
     }
+
+    [Fact]
+    public void Accepts_ninjatrader_source_with_nullable_prices()
+    {
+        var validator = new MessageValidator();
+        var sentAt = DateTimeOffset.UtcNow.ToString("O");
+        var json =
+            "{\"schemaVersion\":1,\"type\":\"snapshot\",\"source\":\"ninjatrader\",\"sequence\":7," +
+            "\"sentAtUtc\":\"" + sentAt + "\"," +
+            "\"connection\":{\"state\":\"live\",\"provider\":\"NinjaTrader\"}," +
+            "\"market\":{\"instrument\":\"MNQ 09-26\",\"tickSize\":0.25,\"last\":null,\"bid\":null,\"ask\":22450.25," +
+            "\"lastTradeVolume\":null,\"sessionVolume\":null,\"marketDataTimeUtc\":null," +
+            "\"direction\":\"unclear\",\"activity\":\"normal\",\"speed\":\"normal\",\"condition\":\"unclear\"}," +
+            "\"decision\":{\"state\":\"wait\",\"headline\":\"LIVE DATA CONNECTED\"," +
+            "\"explanation\":\"Real NinjaTrader data is flowing. Trading analysis has not been enabled yet.\"," +
+            "\"whatToWaitFor\":[\"Market-analysis engine will be added and tested in a later checkpoint.\"],\"blockers\":[]}," +
+            "\"risk\":{\"accountName\":\"Sim101\",\"accountProvider\":null,\"accountStatus\":null,\"position\":\"flat\"," +
+            "\"quantity\":0,\"averagePrice\":null,\"unrealizedPnl\":null,\"realizedPnl\":null,\"workingOrderCount\":0," +
+            "\"latestExecution\":null,\"bufferRemaining\":null,\"maximumPlannedRisk\":null,\"suggestedContracts\":null}," +
+            "\"bridge\":{\"configured\":true,\"running\":true,\"dashboardConnected\":true,\"instrumentSubscribed\":true," +
+            "\"accountSubscribed\":true,\"lastError\":null}}";
+
+        var result = validator.Validate(json);
+        Assert.Equal(MessageAcceptResult.Accepted, result.Result);
+        Assert.Equal("ninjatrader", result.Snapshot!.Source);
+        Assert.Null(result.Snapshot.Market.Last);
+        Assert.Null(result.Snapshot.Market.Bid);
+        Assert.Equal(0, result.Snapshot.Risk.Quantity);
+        Assert.Null(result.Snapshot.Risk.AveragePrice);
+        Assert.Equal("wait", result.Snapshot.Decision.State);
+    }
+
+    [Fact]
+    public void Rejects_ready_decision_from_ninjatrader_source()
+    {
+        var validator = new MessageValidator();
+        var sentAt = DateTimeOffset.UtcNow.ToString("O");
+        var json =
+            "{\"schemaVersion\":1,\"type\":\"snapshot\",\"source\":\"ninjatrader\",\"sequence\":8," +
+            "\"sentAtUtc\":\"" + sentAt + "\"," +
+            "\"connection\":{\"state\":\"live\",\"provider\":\"NinjaTrader\"}," +
+            "\"market\":{\"instrument\":\"X\",\"last\":1,\"bid\":1,\"ask\":1,\"sessionVolume\":1," +
+            "\"direction\":\"unclear\",\"activity\":\"normal\",\"speed\":\"normal\",\"condition\":\"unclear\"}," +
+            "\"decision\":{\"state\":\"ready\",\"headline\":\"NO\",\"explanation\":\"NO\",\"whatToWaitFor\":[],\"blockers\":[]}," +
+            "\"risk\":{\"accountName\":null,\"position\":\"flat\",\"quantity\":0,\"unrealizedPnl\":null," +
+            "\"bufferRemaining\":null,\"maximumPlannedRisk\":null,\"suggestedContracts\":null}}";
+
+        var result = validator.Validate(json);
+        Assert.Equal(MessageAcceptResult.RejectedMalformed, result.Result);
+    }
 }
 
 public class ConnectionStateTrackerTests

@@ -1,8 +1,8 @@
 {
   "name": "mbedgeguard",
   "private": true,
-  "version": "0.1.0",
-  "description": "MB EdgeGuard Checkpoint 1 — local desktop decision-support dashboard with demo bridge",
+  "version": "0.2.0",
+  "description": "MB EdgeGuard — local desktop decision-support dashboard with mock and NinjaTrader bridges",
   "scripts": {
     "install:all": "npm install --prefix src/EdgeGuard.UI && dotnet restore MBEdgeGuard.sln",
     "dev:ui": "npm run dev --prefix src/EdgeGuard.UI",
@@ -11,11 +11,13 @@
     "mock:wait": "dotnet run --project tools/EdgeGuard.MockBridge/EdgeGuard.MockBridge.csproj -- wait",
     "mock:blocked": "dotnet run --project tools/EdgeGuard.MockBridge/EdgeGuard.MockBridge.csproj -- blocked",
     "mock:ready": "dotnet run --project tools/EdgeGuard.MockBridge/EdgeGuard.MockBridge.csproj -- ready",
+    "bridge:copy": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/copy-ninjatrader-bridge-to-clipboard.ps1",
     "typecheck": "npm run typecheck --prefix src/EdgeGuard.UI && dotnet build MBEdgeGuard.sln -v q",
     "test": "npm run test --prefix src/EdgeGuard.UI && dotnet test MBEdgeGuard.sln -v q",
     "build:ui": "npm run build --prefix src/EdgeGuard.UI",
     "build:dotnet": "dotnet build MBEdgeGuard.sln -c Release",
-    "build": "npm run build:ui && npm run build:dotnet"
+    "build": "npm run build:ui && npm run build:dotnet",
+    "checkpoint2:verify": "npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {
     "concurrently": "^9.2.0",

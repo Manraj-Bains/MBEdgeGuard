@@ -1,8 +1,9 @@
-import type { Snapshot } from '../protocol/schema';
+import type { Snapshot, Source } from '../protocol/schema';
 import styles from './MarketCards.module.css';
 
 interface MarketCardsProps {
   market: Snapshot['market'] | null;
+  source: Source | null;
   beginnerMode: boolean;
 }
 
@@ -42,26 +43,44 @@ function label(
   return beginnerMode ? entry.beginner : entry.advanced;
 }
 
-export function MarketCards({ market, beginnerMode }: MarketCardsProps) {
+export function MarketCards({ market, source, beginnerMode }: MarketCardsProps) {
+  const notCalculated = source === 'ninjatrader';
+
   const cards = [
     {
       label: 'Direction',
-      value: market ? label(DIRECTION, market.direction, beginnerMode) : '—',
+      value: notCalculated
+        ? 'Not calculated yet'
+        : market
+          ? label(DIRECTION, market.direction, beginnerMode)
+          : '—',
       hint: 'Which way price appears to be leaning',
     },
     {
       label: 'Market activity',
-      value: market ? label(ACTIVITY, market.activity, beginnerMode) : '—',
+      value: notCalculated
+        ? 'Not calculated yet'
+        : market
+          ? label(ACTIVITY, market.activity, beginnerMode)
+          : '—',
       hint: 'How busy the market feels',
     },
     {
       label: 'Market speed',
-      value: market ? label(SPEED, market.speed, beginnerMode) : '—',
+      value: notCalculated
+        ? 'Not calculated yet'
+        : market
+          ? label(SPEED, market.speed, beginnerMode)
+          : '—',
       hint: 'How quickly prices are changing',
     },
     {
       label: 'Market condition',
-      value: market ? label(CONDITION, market.condition, beginnerMode) : '—',
+      value: notCalculated
+        ? 'Not calculated yet'
+        : market
+          ? label(CONDITION, market.condition, beginnerMode)
+          : '—',
       hint: 'Trending, ranging, or unclear',
     },
   ];

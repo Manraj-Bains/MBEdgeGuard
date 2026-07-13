@@ -8,15 +8,17 @@
 
 ## No order execution
 
-- Checkpoint 1 cannot submit, cancel, or modify orders
+- Checkpoint 1 mock bridge cannot trade
+- Checkpoint 2 NinjaTrader AddOn is observational only and is covered by static forbidden-method scans
 - The React UI cannot reach order APIs
-- The mock bridge only emits market/decision demo snapshots
+- Forbidden examples include Account.Submit / Cancel / Flatten and related order-entry APIs
 
 ## Bounded messages
 
 - Maximum message size: 65,536 bytes
 - Oversized and malformed payloads are rejected
 - Duplicate and out-of-order sequences are ignored
+- NinjaTrader snapshots coalesce latest state (no unbounded tick queues)
 
 ## Limited WebView2 native interface
 

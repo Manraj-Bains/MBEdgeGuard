@@ -1,4 +1,5 @@
 import styles from './Sidebar.module.css';
+import type { Source } from '../protocol/schema';
 
 export type NavId =
   | 'overview'
@@ -13,6 +14,7 @@ interface SidebarProps {
   connectionState: string;
   instrument: string;
   version: string;
+  source: Source | null;
   collapsed?: boolean;
 }
 
@@ -30,6 +32,7 @@ export function Sidebar({
   connectionState,
   instrument,
   version,
+  source,
 }: SidebarProps) {
   return (
     <aside className={styles.sidebar} aria-label="Main navigation">
@@ -67,7 +70,9 @@ export function Sidebar({
           <span>{instrument}</span>
         </div>
         <div className={styles.footerRow}>
-          <span className={styles.demoPill}>DEMO</span>
+          <span className={styles.demoPill}>
+            {source === 'ninjatrader' ? 'NT' : 'DEMO'}
+          </span>
           <span>v{version}</span>
         </div>
       </div>

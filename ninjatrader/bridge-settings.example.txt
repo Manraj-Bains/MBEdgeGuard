@@ -1,0 +1,8 @@
+InstrumentFullName=
+AccountName=
+PipeName=MBEdgeGuard.Live.v1
+SnapshotsPerSecond=5
+
+# Example only — do not commit real account details.
+# InstrumentFullName=MNQ 09-26
+# AccountName=Sim101

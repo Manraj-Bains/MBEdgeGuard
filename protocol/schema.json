@@ -2,13 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mbedgeguard.local/protocol/v1/schema.json",
   "title": "MB EdgeGuard Live Protocol v1",
-  "description": "Newline-delimited JSON messages exchanged over the named pipe MBEdgeGuard.Live.v1",
+  "description": "Newline-delimited JSON over named pipe MBEdgeGuard.Live.v1. Checkpoint 2 extends source and nullable market/account fields while remaining backward-compatible with mock snapshots.",
   "oneOf": [
     { "$ref": "#/$defs/snapshot" },
     { "$ref": "#/$defs/heartbeat" },
     { "$ref": "#/$defs/status" }
   ],
   "$defs": {
+    "source": { "enum": ["mock", "ninjatrader"] },
     "snapshot": {
       "type": "object",
       "required": [
@@ -25,13 +26,14 @@
       "properties": {
         "schemaVersion": { "const": 1 },
         "type": { "const": "snapshot" },
-        "source": { "enum": ["mock"] },
+        "source": { "$ref": "#/$defs/source" },
         "sequence": { "type": "integer", "minimum": 0 },
         "sentAtUtc": { "type": "string", "format": "date-time" },
         "connection": { "$ref": "#/$defs/connectionInfo" },
         "market": { "$ref": "#/$defs/marketInfo" },
         "decision": { "$ref": "#/$defs/decisionInfo" },
-        "risk": { "$ref": "#/$defs/riskInfo" }
+        "risk": { "$ref": "#/$defs/riskInfo" },
+        "bridge": { "$ref": "#/$defs/bridgeInfo" }
       },
       "additionalProperties": false
     },
@@ -41,7 +43,7 @@
       "properties": {
         "schemaVersion": { "const": 1 },
         "type": { "const": "heartbeat" },
-        "source": { "enum": ["mock"] },
+        "source": { "$ref": "#/$defs/source" },
         "sequence": { "type": "integer", "minimum": 0 },
         "sentAtUtc": { "type": "string", "format": "date-time" }
       },
@@ -53,7 +55,7 @@
       "properties": {
         "schemaVersion": { "const": 1 },
         "type": { "const": "status" },
-        "source": { "enum": ["mock"] },
+        "source": { "$ref": "#/$defs/source" },
         "sequence": { "type": "integer", "minimum": 0 },
         "sentAtUtc": { "type": "string", "format": "date-time" },
         "level": { "enum": ["info", "warning", "error"] },
@@ -86,10 +88,13 @@
       ],
       "properties": {
         "instrument": { "type": "string" },
-        "last": { "type": "number" },
-        "bid": { "type": "number" },
-        "ask": { "type": "number" },
-        "sessionVolume": { "type": "integer", "minimum": 0 },
+        "tickSize": { "type": ["number", "null"] },
+        "last": { "type": ["number", "null"] },
+        "bid": { "type": ["number", "null"] },
+        "ask": { "type": ["number", "null"] },
+        "lastTradeVolume": { "type": ["integer", "null"] },
+        "sessionVolume": { "type": ["integer", "null"] },
+        "marketDataTimeUtc": { "type": ["string", "null"], "format": "date-time" },
         "direction": { "enum": ["up", "down", "unclear"] },
         "activity": { "enum": ["quiet", "normal", "very_active"] },
         "speed": { "enum": ["slow", "normal", "fast"] },
@@ -128,12 +133,30 @@
       ],
       "properties": {
         "accountName": { "type": ["string", "null"] },
+        "accountProvider": { "type": ["string", "null"] },
+        "accountStatus": { "type": ["string", "null"] },
         "position": { "enum": ["flat", "long", "short"] },
         "quantity": { "type": "integer" },
+        "averagePrice": { "type": ["number", "null"] },
         "unrealizedPnl": { "type": ["number", "null"] },
+        "realizedPnl": { "type": ["number", "null"] },
+        "workingOrderCount": { "type": ["integer", "null"] },
+        "latestExecution": { "type": ["string", "null"] },
         "bufferRemaining": { "type": ["number", "null"] },
         "maximumPlannedRisk": { "type": ["number", "null"] },
         "suggestedContracts": { "type": ["integer", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "bridgeInfo": {
+      "type": "object",
+      "properties": {
+        "configured": { "type": "boolean" },
+        "running": { "type": "boolean" },
+        "dashboardConnected": { "type": "boolean" },
+        "instrumentSubscribed": { "type": "boolean" },
+        "accountSubscribed": { "type": "boolean" },
+        "lastError": { "type": ["string", "null"] }
       },
       "additionalProperties": false
     }

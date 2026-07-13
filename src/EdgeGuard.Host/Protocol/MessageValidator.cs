@@ -131,7 +131,13 @@ public sealed class MessageValidator
             }
 
             if (!document.RootElement.TryGetProperty("source", out var sourceElement) ||
-                sourceElement.GetString() != "mock")
+                sourceElement.ValueKind != JsonValueKind.String)
+            {
+                return Fail(MessageAcceptResult.RejectedMalformed, "Missing source.");
+            }
+
+            var source = sourceElement.GetString();
+            if (source is not ("mock" or "ninjatrader"))
             {
                 return Fail(MessageAcceptResult.RejectedMalformed, "Unsupported source.");
             }
@@ -181,6 +187,13 @@ public sealed class MessageValidator
         if (!allowedDecision.Contains(snapshot.Decision.State))
         {
             return Fail(MessageAcceptResult.RejectedMalformed, "Invalid decision.state.");
+        }
+
+        // Checkpoint 2: NinjaTrader source must not publish READY (analysis not enabled).
+        if (string.Equals(snapshot.Source, "ninjatrader", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(snapshot.Decision.State, "ready", StringComparison.OrdinalIgnoreCase))
+        {
+            return Fail(MessageAcceptResult.RejectedMalformed, "NinjaTrader source cannot publish ready.");
         }
 
         return new MessageValidationResult

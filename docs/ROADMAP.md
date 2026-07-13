@@ -1,20 +1,22 @@
 # Roadmap
 
-Future checkpoints (not implemented in Checkpoint 1):
+## Checkpoint 1 — complete
 
-## Checkpoint 2
+- Mock data foundation, WPF host, React UI, named-pipe protocol, reconnect/stale handling
 
-- Real NinjaTrader read-only bridge
-- Live market and account data over the same named-pipe protocol
+## Checkpoint 2 — complete (manual NinjaTrader compile)
 
-## Checkpoint 3
+- Real read-only NinjaTrader connection over the same named-pipe protocol
+- Neutral live-data UI (no READY coaching from NT source)
 
-- Market regime and session calculations
+## Checkpoint 3 — not implemented
 
-## Checkpoint 4
+- Market regime and session-analysis research
+
+## Checkpoint 4 — not implemented
 
 - Risk and prop-account protection
 
-## Checkpoint 5
+## Checkpoint 5 — not implemented
 
 - Strategy research, historical testing, and forward simulation

@@ -1,9 +1,11 @@
 import styles from './Header.module.css';
+import type { Source } from '../protocol/schema';
 
 interface HeaderProps {
   instrument: string;
   connectionState: string;
   dataAgeMs: number | null;
+  source: Source | null;
   beginnerMode: boolean;
   onToggleMode: () => void;
   onOpenSettings: () => void;
@@ -23,6 +25,7 @@ export function Header({
   instrument,
   connectionState,
   dataAgeMs,
+  source,
   beginnerMode,
   onToggleMode,
   onOpenSettings,
@@ -34,11 +37,18 @@ export function Header({
         ? styles.stale
         : styles.offline;
 
+  const sourceLabel =
+    source === 'ninjatrader' ? 'NINJATRADER DATA' : 'DEMO DATA';
+  const sourceClass =
+    source === 'ninjatrader' ? styles.liveData : styles.demo;
+
   return (
     <header className={styles.header}>
       <div className={styles.left}>
         <div className={styles.instrument}>{instrument}</div>
-        <span className={`${styles.badge} ${styles.demo}`}>DEMO DATA</span>
+        <span className={`${styles.badge} ${sourceClass}`} data-testid="source-badge">
+          {sourceLabel}
+        </span>
         <span className={`${styles.badge} ${stateClass}`}>
           <span className={styles.dot} aria-hidden />
           Bridge {connectionState.toUpperCase()}

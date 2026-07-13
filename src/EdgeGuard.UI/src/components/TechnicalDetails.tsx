@@ -8,6 +8,13 @@ interface TechnicalDetailsProps {
   defaultOpen?: boolean;
 }
 
+function fmt(value: number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return '—';
+  }
+  return value.toFixed(2);
+}
+
 export function TechnicalDetails({
   snapshot,
   connectionState,
@@ -15,12 +22,15 @@ export function TechnicalDetails({
   defaultOpen = false,
 }: TechnicalDetailsProps) {
   const items: { label: string; value: string }[] = [
-    { label: 'Last', value: snapshot ? snapshot.market.last.toFixed(2) : '—' },
-    { label: 'Bid', value: snapshot ? snapshot.market.bid.toFixed(2) : '—' },
-    { label: 'Ask', value: snapshot ? snapshot.market.ask.toFixed(2) : '—' },
+    { label: 'Last', value: snapshot ? fmt(snapshot.market.last) : '—' },
+    { label: 'Bid', value: snapshot ? fmt(snapshot.market.bid) : '—' },
+    { label: 'Ask', value: snapshot ? fmt(snapshot.market.ask) : '—' },
     {
       label: 'Session volume',
-      value: snapshot ? snapshot.market.sessionVolume.toLocaleString() : '—',
+      value:
+        snapshot?.market.sessionVolume == null
+          ? '—'
+          : snapshot.market.sessionVolume.toLocaleString(),
     },
     { label: 'Sequence', value: snapshot ? String(snapshot.sequence) : '—' },
     { label: 'Source', value: snapshot?.source ?? '—' },

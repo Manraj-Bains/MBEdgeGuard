@@ -1,27 +1,32 @@
 # MB EdgeGuard
 
-Local Windows desktop decision-support dashboard for a future NinjaTrader 8 workflow.
+Local Windows desktop decision-support dashboard for a NinjaTrader 8 workflow.
 
-**Checkpoint 1** proves the desktop shell, React UI, named-pipe transport, and demo market updates. It uses **DEMO DATA only**.
+## Checkpoints
+
+| Checkpoint | Status | What it proves |
+| --- | --- | --- |
+| **1** | Complete | Desktop shell, React UI, named pipe, **DEMO DATA** mock bridge |
+| **2** | Complete (manual NT compile) | Read-only NinjaTrader AddOn source + dashboard support for `source: ninjatrader` |
+| **3+** | Not implemented | Market regime / risk / research engines |
+
+**Real NinjaTrader data does not equal validated trading advice.** Profitability has **not** been established. The bridge **cannot** place or modify orders.
 
 ## What it does now
 
-- Opens as a normal WPF desktop application hosting a React UI in WebView2
-- Connects to a local named pipe (`MBEdgeGuard.Live.v1`)
-- Displays simulated MNQ DEMO prices and decision states: READY, WAIT, BLOCKED, OFFLINE, STALE
-- Reconnects automatically when the mock bridge restarts
-- Persists local UI settings
+- WPF + WebView2 host with React UI
+- Local named pipe `MBEdgeGuard.Live.v1`
+- Mock scenarios: WAIT / BLOCKED / READY (`source: mock`, **DEMO DATA**)
+- Optional read-only NinjaTrader bridge (`source: ninjatrader`, **NINJATRADER DATA**)
+- Reconnect + stale-data handling
+- Neutral “LIVE DATA CONNECTED” state for NinjaTrader (analysis not enabled yet)
 
-## What it does not do yet
+## What it does not do
 
-- Does **not** connect to NinjaTrader
-- Does **not** connect to a brokerage or prop account
-- Does **not** submit, cancel, or modify orders
-- Does **not** provide real trading advice
-- Does **not** implement a validated trading strategy
-- Does **not** claim profitability — profitability has **not** been established
-
-Every market message is marked `source: "mock"` and the UI always shows a **DEMO DATA** badge.
+- Submit, cancel, modify, or flatten orders
+- Provide validated trading signals or profitability claims
+- Calculate direction / activity / speed / regime for live NT data (Checkpoint 3+)
+- Auto-install into NinjaTrader
 
 ## Required software
 
@@ -29,7 +34,7 @@ Every market message is marked `source: "mock"` and the UI always shows a **DEMO
 - Node.js 20+ and npm
 - .NET 10 SDK
 - Microsoft Edge WebView2 Runtime
-- Git (optional, for version control)
+- NinjaTrader 8 (only for Checkpoint 2 live data)
 
 ## Install dependencies
 
@@ -37,74 +42,42 @@ Every market message is marked `source: "mock"` and the UI always shows a **DEMO
 npm run install:all
 ```
 
-This installs UI npm packages and restores .NET packages.
-
-## Run the wait scenario (mock bridge)
-
-In one terminal:
+## Mock bridge (Checkpoint 1 — still supported)
 
 ```bash
 npm run mock:wait
-```
-
-Equivalent:
-
-```bash
-dotnet run --project tools/EdgeGuard.MockBridge -- wait
-```
-
-## Run the dashboard
-
-In another terminal:
-
-```bash
 npm run dev
 ```
 
-This starts the Vite UI at `http://localhost:5173` and launches the WPF host in development mode (`EDGEGUARD_DEV=1`).
+Also: `npm run mock:blocked` · `npm run mock:ready`
 
-The mock bridge is **not** started by `npm run dev` — start it separately.
+Stop the mock bridge before using the NinjaTrader AddOn (one pipe server at a time).
 
-## Test blocked and ready scenarios
+## NinjaTrader bridge (Checkpoint 2)
+
+1. Stop any mock bridge.
+2. Follow `ninjatrader/INSTALL.md` (compile inside NinjaTrader).
+3. Copy source to clipboard:
 
 ```bash
-npm run mock:blocked
-npm run mock:ready
+npm run bridge:copy
 ```
 
-READY clearly displays: **DEMO — NOT VALIDATED TRADING ADVICE**.
+4. Start **New → MB EdgeGuard Bridge**, select instrument + account (prefer **Sim101**), Start.
+5. Run `npm run dev`.
+6. Confirm badge **NINJATRADER DATA**.
 
-## Test disconnect and reconnect
-
-1. Start `npm run mock:wait` and `npm run dev`
-2. Confirm prices move and the bridge shows LIVE
-3. Stop the mock bridge (Ctrl+C) — dashboard should show **OFFLINE**
-4. Start the mock bridge again — dashboard should reconnect automatically
-
-## Typecheck, test, and build
+## Typecheck, test, build, Checkpoint 2 verify
 
 ```bash
 npm run typecheck
 npm run test
 npm run build
+npm run checkpoint2:verify
 ```
 
-`npm run build` builds the React production assets, builds the .NET solution, and copies UI files into the WPF output `ui/` folder for offline WebView2 loading.
+## Troubleshoot
 
-## Troubleshoot WebView2
-
-- Install the [Evergreen WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
-- If the host shows the native fallback panel, restart after installing the runtime
-- Development mode needs Vite on port 5173
-- Production mode needs `src/EdgeGuard.UI/dist` (created by `npm run build`)
-
-## Troubleshoot the named-pipe connection
-
-- Confirm the mock bridge is running and listening on `MBEdgeGuard.Live.v1`
-- Only one bridge instance should own the pipe at a time
-- Check `%LocalAppData%\MBEdgeGuard\logs\` for JSONL connection events
-- Firewall is not involved — this is a local named pipe, not TCP
-
-## Project layout
-
-See `docs/ARCHITECTURE.md` for component roles and the future NinjaTrader path.
+- WebView2: install the Evergreen WebView2 Runtime
+- Named pipe: see `ninjatrader/TROUBLESHOOTING.md`
+- Logs: `%LocalAppData%\MBEdgeGuard\logs\`

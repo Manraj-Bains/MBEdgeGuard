@@ -3,6 +3,7 @@ import { HostBridge } from './bridge/hostBridge';
 import { AccountCard } from './components/AccountCard';
 import { DecisionCard, decisionFromSnapshot } from './components/DecisionCard';
 import { Header } from './components/Header';
+import { LiveMarketCard } from './components/LiveMarketCard';
 import { MarketCards } from './components/MarketCards';
 import { SessionLog } from './components/SessionLog';
 import { SettingsView } from './components/SettingsView';
@@ -12,7 +13,7 @@ import type { AppSettings, HostEnvelope, SessionLogEntry, Snapshot } from './pro
 import { loadSettings, saveSettings } from './protocol/settings';
 import styles from './styles/App.module.css';
 
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.2.0';
 
 export default function App() {
   const [nav, setNav] = useState<NavId>('overview');
@@ -39,7 +40,6 @@ export default function App() {
     bridge.start();
     bridge.postSettings(settings);
 
-    // Browser-only fallback when not hosted in WebView2
     if (!window.chrome?.webview) {
       setLogs((prev) => [
         {
@@ -70,6 +70,7 @@ export default function App() {
 
   const connectionState = envelope?.effectiveConnectionState ?? 'offline';
   const dataAgeMs = envelope?.dataAgeMs ?? null;
+  const source = snapshot?.source ?? null;
   const instrument =
     snapshot?.market.instrument ?? settings.selectedInstrument ?? 'MNQ DEMO';
 
@@ -80,7 +81,14 @@ export default function App() {
 
   const guidanceEnabled =
     connectionState === 'live' &&
+    source !== 'ninjatrader' &&
     (decision.state === 'ready' || decision.state === 'wait' || decision.state === 'blocked');
+
+  // For NinjaTrader, still show wait guidance list (whatToWaitFor) but not "trading advice".
+  const ntGuidanceEnabled =
+    connectionState === 'live' &&
+    source === 'ninjatrader' &&
+    decision.state === 'wait';
 
   const showOverview = nav === 'overview' || nav === 'coach';
   const showProtection = nav === 'overview' || nav === 'protection';
@@ -94,12 +102,14 @@ export default function App() {
         connectionState={connectionState}
         instrument={instrument}
         version={APP_VERSION}
+        source={source}
       />
       <div className={styles.mainColumn}>
         <Header
           instrument={instrument}
           connectionState={connectionState}
           dataAgeMs={dataAgeMs}
+          source={source}
           beginnerMode={settings.beginnerMode}
           onToggleMode={() =>
             setSettings((s) => ({ ...s, beginnerMode: !s.beginnerMode }))
@@ -116,7 +126,7 @@ export default function App() {
                 <DecisionCard
                   {...decision}
                   dataAgeMs={dataAgeMs}
-                  guidanceEnabled={guidanceEnabled}
+                  guidanceEnabled={guidanceEnabled || ntGuidanceEnabled}
                 />
               )}
 
@@ -125,8 +135,12 @@ export default function App() {
                   {showOverview && (
                     <MarketCards
                       market={snapshot?.market ?? null}
+                      source={source}
                       beginnerMode={settings.beginnerMode}
                     />
+                  )}
+                  {showOverview && source === 'ninjatrader' && (
+                    <LiveMarketCard market={snapshot?.market ?? null} />
                   )}
                   {showOverview && (
                     <TechnicalDetails
@@ -138,7 +152,13 @@ export default function App() {
                   )}
                 </div>
                 <div className={styles.stack}>
-                  {showProtection && <AccountCard risk={snapshot?.risk ?? null} />}
+                  {showProtection && (
+                    <AccountCard
+                      risk={snapshot?.risk ?? null}
+                      source={source}
+                      configured={snapshot?.bridge?.configured}
+                    />
+                  )}
                   {showHistory && <SessionLog entries={logs} />}
                 </div>
               </div>

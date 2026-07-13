@@ -1,0 +1,127 @@
+using System.Text.RegularExpressions;
+
+namespace EdgeGuard.NinjaTraderBridge.Tests;
+
+public class NinjaTraderBridgeSafetyTests
+{
+    private static readonly string BridgeSourcePath = Path.GetFullPath(
+        Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader", "MBEdgeGuardBridge.cs"));
+
+    private static string ReadSource()
+    {
+        Assert.True(File.Exists(BridgeSourcePath), $"Missing bridge source at {BridgeSourcePath}");
+        return File.ReadAllText(BridgeSourcePath);
+    }
+
+    private static string StripCommentsAndStrings(string source)
+    {
+        // Remove block comments, line comments, and string/char literals so documentation samples
+        // and string messages cannot hide forbidden API calls.
+        var withoutBlock = Regex.Replace(source, @"/\*.*?\*/", " ", RegexOptions.Singleline);
+        var withoutLine = Regex.Replace(withoutBlock, @"//.*?$", " ", RegexOptions.Multiline);
+        var withoutStrings = Regex.Replace(withoutLine, @"@?""(\\""|[^""])*""", "\"\"", RegexOptions.Singleline);
+        withoutStrings = Regex.Replace(withoutStrings, @"'(\\.'|[^'])*'", "''");
+        return withoutStrings;
+    }
+
+    [Fact]
+    public void Source_uses_named_pipe_MBEdgeGuard_Live_v1()
+    {
+        var source = ReadSource();
+        Assert.Contains("MBEdgeGuard.Live.v1", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Source_contains_explicit_cleanup_and_unsubscribe_logic()
+    {
+        var source = ReadSource();
+        Assert.Contains("MarketData.Update -=", source, StringComparison.Ordinal);
+        Assert.Contains("AccountItemUpdate -=", source, StringComparison.Ordinal);
+        Assert.Contains("PositionUpdate -=", source, StringComparison.Ordinal);
+        Assert.Contains("OrderUpdate -=", source, StringComparison.Ordinal);
+        Assert.Contains("ExecutionUpdate -=", source, StringComparison.Ordinal);
+        Assert.Contains("ConnectionStatusUpdate -=", source, StringComparison.Ordinal);
+        Assert.Contains("State.Terminated", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Source_does_not_hard_code_permanent_futures_contract()
+    {
+        var code = StripCommentsAndStrings(ReadSource());
+        // Placeholder text may appear in UI tooltips/comments; executable assignments to a fixed contract must not.
+        Assert.DoesNotContain("InstrumentFullName = \"MNQ", code, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("GetInstrument(\"MNQ", code, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Source_does_not_hard_code_account_name()
+    {
+        var code = StripCommentsAndStrings(ReadSource());
+        Assert.DoesNotContain("AccountName = \"Sim101\"", code, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("FindAccount(\"Sim101\")", code, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Source_contains_no_forbidden_order_action_calls()
+    {
+        var code = StripCommentsAndStrings(ReadSource());
+        string[] forbidden =
+        [
+            "Account.Submit",
+            "Account.Cancel",
+            "Account.CancelAllOrders",
+            "Account.Change",
+            "Account.Flatten",
+            "Account.CreateOrder",
+            "StartAtmStrategy",
+            "AtmStrategyCreate",
+            "EnterLong",
+            "EnterShort",
+            "ExitLong",
+            "ExitShort",
+            "SubmitOrderUnmanaged"
+        ];
+
+        foreach (var token in forbidden)
+        {
+            Assert.DoesNotContain(token, code, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Source_declares_read_only_observation_intent()
+    {
+        var source = ReadSource();
+        Assert.Contains("Observational only", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cannot place, cancel, modify or flatten orders", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Source_uses_AccountSelector_and_SelectedAccount()
+    {
+        var source = ReadSource();
+        Assert.Contains("AccountSelector", source, StringComparison.Ordinal);
+        Assert.Contains("SelectedAccount", source, StringComparison.Ordinal);
+        Assert.Contains("new AccountSelector", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Source_cleans_up_AccountSelector()
+    {
+        var source = ReadSource();
+        Assert.Contains("CleanupSafely", source, StringComparison.Ordinal);
+        Assert.Contains("_accountSelector.Cleanup()", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Source_does_not_use_manual_string_based_account_selection()
+    {
+        var code = StripCommentsAndStrings(ReadSource());
+        Assert.DoesNotContain("ComboBox", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("SelectedItem.ToString", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("RefreshAccounts", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Items.Add(name)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("(Account)_accountBox", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("as Account)", code, StringComparison.OrdinalIgnoreCase);
+    }
+}

@@ -1,60 +1,47 @@
-# Architecture — Checkpoint 1
+# Architecture
 
 ## Components
 
-### EdgeGuard.Host (WPF)
+### EdgeGuard.Host (WPF, .NET 10)
 
-- .NET 10 Windows desktop application
-- Hosts Microsoft WebView2
+- WebView2 host
 - Named-pipe **client** to `MBEdgeGuard.Live.v1`
-- Validates NDJSON messages (size, schema version, sequence, timestamps)
-- Computes effective connection state: **offline / live / stale**
-- Forwards validated envelopes to React via `CoreWebView2.PostWebMessageAsJson`
-- Accepts only safe settings updates from React (`postMessage`)
-- Writes important events to local JSONL logs
+- Validates NDJSON (size, schema version, sequence, timestamps, `mock`/`ninjatrader` sources)
+- Rejects `ready` decisions from `source: ninjatrader` (Checkpoint 2 policy)
+- Computes offline / live / stale
+- Forwards envelopes to React; accepts settings-only messages back
 
 ### EdgeGuard.UI (React)
 
-- TypeScript (strict), Vite, Zod, Vitest, modular CSS
-- Renders decisions provided by the host/bridge
-- Does **not** calculate trading decisions
-- Loads from Vite in development; from local virtual-host mapped files in production
+- Renders bridge-provided decisions (does not calculate trading advice)
+- **DEMO DATA** vs **NINJATRADER DATA** badges by source
+- For NinjaTrader: neutral wait card, “Not calculated yet” beginner tiles, Live market data card, read-only banner
 
-### EdgeGuard.MockBridge
+### EdgeGuard.MockBridge (.NET 10)
 
-- .NET 10 console named-pipe **server**
-- Generates simulated MNQ DEMO market snapshots (≤ 10/sec)
-- Scenarios: `wait`, `blocked`, `ready`
-- Marks every message `source: "mock"`
+- Named-pipe **server** for demo scenarios (`wait` / `blocked` / `ready`)
+- Remains fully supported alongside Checkpoint 2
 
-### Protocol
+### NinjaTrader AddOn (`ninjatrader/MBEdgeGuardBridge.cs`)
 
-Documented in `protocol/schema.json` and `protocol/README.md`.
-
-Newline-delimited UTF-8 JSON, max 65,536 bytes per message.
+- NinjaScript AddOn for NinjaTrader 8 (.NET Framework 4.8 syntax)
+- Named-pipe **server** on the same pipe name
+- Read-only observation of market/account/connection events
+- Coalesced snapshots ≤ 10/sec + heartbeats
+- Compiled **inside NinjaTrader**, not by this solution
 
 ## Data flow
 
 ```
-MockBridge (server) --named pipe--> Host (client)
-                                      |
-                                      | PostWebMessageAsJson
-                                      v
-                                   React UI
-                                      |
-                                      | postMessage (settings only)
-                                      v
-                                     Host
+MockBridge OR NinjaTrader AddOn (server)
+        ↓  named pipe MBEdgeGuard.Live.v1
+EdgeGuard.Host (client)
+        ↓  PostWebMessageAsJson
+React UI
 ```
 
-## Future NinjaTrader replacement
+## Why trading calculations stay in NinjaTrader later
 
-Checkpoint 2 will replace the mock bridge with a **read-only** NinjaTrader 8 bridge that speaks the same named-pipe protocol.
-
-Trading and time-sensitive calculations will remain **inside NinjaTrader**, not inside the React UI. The desktop app is a decision-support and coaching surface; the bridge owns market/account truth.
-
-## Why calculations stay in NinjaTrader later
-
-- Market data timing and account state are authoritative on the NinjaTrader side
-- Avoids duplicated strategy logic drifting between processes
-- Keeps the UI as a renderer and coaching surface with a narrow native interface
+- Market timing and account truth are authoritative on the NT side
+- UI remains a narrow renderer/coaching surface
+- Checkpoint 2 only connects data; regime/risk/strategy engines come later

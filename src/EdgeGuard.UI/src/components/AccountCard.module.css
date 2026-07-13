@@ -11,6 +11,22 @@
   font-weight: 650;
 }
 
+.readonly {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid rgba(66, 239, 139, 0.22);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.readonly strong {
+  color: var(--accent-primary);
+  letter-spacing: 0.04em;
+}
+
 .rows {
   display: grid;
   gap: 10px;

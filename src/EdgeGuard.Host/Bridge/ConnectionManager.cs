@@ -26,6 +26,7 @@ public sealed class ConnectionManager : IAsyncDisposable
     private readonly DispatcherTimer _staleTimer;
     private Task? _pipeTask;
     private string? _lastDecisionState;
+    private string? _lastSource;
     private SnapshotMessage? _latestSnapshot;
 
     public ConnectionManager(Dispatcher dispatcher, JsonlLogger logger, string? pipeName = null)
@@ -84,6 +85,7 @@ public sealed class ConnectionManager : IAsyncDisposable
     {
         _stateTracker.SetPipeConnected(false);
         _latestSnapshot = null;
+        _lastSource = null;
         _logger.Log("connection.lost");
         RaiseSession("disconnected", "Disconnected from local market-data bridge.");
         _dispatcher.BeginInvoke(PushOfflineEnvelope);
@@ -117,21 +119,34 @@ public sealed class ConnectionManager : IAsyncDisposable
 
         var receivedAt = DateTimeOffset.UtcNow;
 
-        if (validation.Snapshot is { } snapshot)
-        {
-            _latestSnapshot = snapshot;
-            _stateTracker.NoteSnapshot(receivedAt);
-
-            if (_lastDecisionState != snapshot.Decision.State)
+            if (validation.Snapshot is { } snapshot)
             {
-                _lastDecisionState = snapshot.Decision.State;
-                _logger.Log("decision.state_change", new { state = snapshot.Decision.State });
-                RaiseSession("decision", $"Decision state changed to {snapshot.Decision.State.ToUpperInvariant()}.");
-            }
+                _latestSnapshot = snapshot;
+                _stateTracker.NoteSnapshot(receivedAt);
 
-            _dispatcher.BeginInvoke(() => PushSnapshot(snapshot, receivedAt));
-            return;
-        }
+                if (_lastDecisionState != snapshot.Decision.State)
+                {
+                    _lastDecisionState = snapshot.Decision.State;
+                    _logger.Log("decision.state_change", new { state = snapshot.Decision.State, source = snapshot.Source });
+                    RaiseSession("decision", $"Decision state changed to {snapshot.Decision.State.ToUpperInvariant()}.");
+                }
+
+                if (_lastSource != snapshot.Source)
+                {
+                    _lastSource = snapshot.Source;
+                    if (string.Equals(snapshot.Source, "ninjatrader", StringComparison.OrdinalIgnoreCase))
+                    {
+                        RaiseSession("ninjatrader", "NinjaTrader bridge connected.");
+                    }
+                    else if (string.Equals(snapshot.Source, "mock", StringComparison.OrdinalIgnoreCase))
+                    {
+                        RaiseSession("mock", "Mock bridge connected (DEMO DATA).");
+                    }
+                }
+
+                _dispatcher.BeginInvoke(() => PushSnapshot(snapshot, receivedAt));
+                return;
+            }
 
         if (validation.Heartbeat is not null)
         {
@@ -254,7 +269,8 @@ public sealed class ConnectionManager : IAsyncDisposable
             },
             market = snapshot.Market,
             decision = effectiveDecision,
-            risk = snapshot.Risk
+            risk = snapshot.Risk,
+            bridge = snapshot.Bridge
         };
 
         var envelope = new HostToUiEnvelope
