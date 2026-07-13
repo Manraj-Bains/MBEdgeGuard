@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mbedgeguard.local/protocol/v1/schema.json",
+  "title": "MB EdgeGuard Live Protocol v1",
+  "description": "Newline-delimited JSON messages exchanged over the named pipe MBEdgeGuard.Live.v1",
+  "oneOf": [
+    { "$ref": "#/$defs/snapshot" },
+    { "$ref": "#/$defs/heartbeat" },
+    { "$ref": "#/$defs/status" }
+  ],
+  "$defs": {
+    "snapshot": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "type",
+        "source",
+        "sequence",
+        "sentAtUtc",
+        "connection",
+        "market",
+        "decision",
+        "risk"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "type": { "const": "snapshot" },
+        "source": { "enum": ["mock"] },
+        "sequence": { "type": "integer", "minimum": 0 },
+        "sentAtUtc": { "type": "string", "format": "date-time" },
+        "connection": { "$ref": "#/$defs/connectionInfo" },
+        "market": { "$ref": "#/$defs/marketInfo" },
+        "decision": { "$ref": "#/$defs/decisionInfo" },
+        "risk": { "$ref": "#/$defs/riskInfo" }
+      },
+      "additionalProperties": false
+    },
+    "heartbeat": {
+      "type": "object",
+      "required": ["schemaVersion", "type", "source", "sequence", "sentAtUtc"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "type": { "const": "heartbeat" },
+        "source": { "enum": ["mock"] },
+        "sequence": { "type": "integer", "minimum": 0 },
+        "sentAtUtc": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "type": "object",
+      "required": ["schemaVersion", "type", "source", "sequence", "sentAtUtc", "level", "code", "message"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "type": { "const": "status" },
+        "source": { "enum": ["mock"] },
+        "sequence": { "type": "integer", "minimum": 0 },
+        "sentAtUtc": { "type": "string", "format": "date-time" },
+        "level": { "enum": ["info", "warning", "error"] },
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "connectionInfo": {
+      "type": "object",
+      "required": ["state", "provider"],
+      "properties": {
+        "state": { "enum": ["live", "offline", "stale"] },
+        "provider": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "marketInfo": {
+      "type": "object",
+      "required": [
+        "instrument",
+        "last",
+        "bid",
+        "ask",
+        "sessionVolume",
+        "direction",
+        "activity",
+        "speed",
+        "condition"
+      ],
+      "properties": {
+        "instrument": { "type": "string" },
+        "last": { "type": "number" },
+        "bid": { "type": "number" },
+        "ask": { "type": "number" },
+        "sessionVolume": { "type": "integer", "minimum": 0 },
+        "direction": { "enum": ["up", "down", "unclear"] },
+        "activity": { "enum": ["quiet", "normal", "very_active"] },
+        "speed": { "enum": ["slow", "normal", "fast"] },
+        "condition": { "enum": ["trending", "ranging", "unclear"] }
+      },
+      "additionalProperties": false
+    },
+    "decisionInfo": {
+      "type": "object",
+      "required": ["state", "headline", "explanation", "whatToWaitFor", "blockers"],
+      "properties": {
+        "state": { "enum": ["ready", "wait", "blocked", "offline", "stale"] },
+        "headline": { "type": "string" },
+        "explanation": { "type": "string" },
+        "whatToWaitFor": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "blockers": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "riskInfo": {
+      "type": "object",
+      "required": [
+        "accountName",
+        "position",
+        "quantity",
+        "unrealizedPnl",
+        "bufferRemaining",
+        "maximumPlannedRisk",
+        "suggestedContracts"
+      ],
+      "properties": {
+        "accountName": { "type": ["string", "null"] },
+        "position": { "enum": ["flat", "long", "short"] },
+        "quantity": { "type": "integer" },
+        "unrealizedPnl": { "type": ["number", "null"] },
+        "bufferRemaining": { "type": ["number", "null"] },
+        "maximumPlannedRisk": { "type": ["number", "null"] },
+        "suggestedContracts": { "type": ["integer", "null"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

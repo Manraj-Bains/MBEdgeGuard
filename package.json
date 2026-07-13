@@ -1,0 +1,25 @@
+{
+  "name": "mbedgeguard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MB EdgeGuard Checkpoint 1 — local desktop decision-support dashboard with demo bridge",
+  "scripts": {
+    "install:all": "npm install --prefix src/EdgeGuard.UI && dotnet restore MBEdgeGuard.sln",
+    "dev:ui": "npm run dev --prefix src/EdgeGuard.UI",
+    "dev:host": "wait-on http://127.0.0.1:5173 && cross-env EDGEGUARD_DEV=1 dotnet run --project src/EdgeGuard.Host/EdgeGuard.Host.csproj --no-launch-profile",
+    "dev": "concurrently -k -n ui,host -c green,cyan \"npm run dev:ui\" \"npm run dev:host\"",
+    "mock:wait": "dotnet run --project tools/EdgeGuard.MockBridge/EdgeGuard.MockBridge.csproj -- wait",
+    "mock:blocked": "dotnet run --project tools/EdgeGuard.MockBridge/EdgeGuard.MockBridge.csproj -- blocked",
+    "mock:ready": "dotnet run --project tools/EdgeGuard.MockBridge/EdgeGuard.MockBridge.csproj -- ready",
+    "typecheck": "npm run typecheck --prefix src/EdgeGuard.UI && dotnet build MBEdgeGuard.sln -v q",
+    "test": "npm run test --prefix src/EdgeGuard.UI && dotnet test MBEdgeGuard.sln -v q",
+    "build:ui": "npm run build --prefix src/EdgeGuard.UI",
+    "build:dotnet": "dotnet build MBEdgeGuard.sln -c Release",
+    "build": "npm run build:ui && npm run build:dotnet"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "cross-env": "^7.0.3",
+    "wait-on": "^8.0.3"
+  }
+}

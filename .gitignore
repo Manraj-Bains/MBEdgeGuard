@@ -1,0 +1,28 @@
+# Build
+**/bin/
+**/obj/
+**/dist/
+**/node_modules/
+*.user
+*.suo
+*.cache
+.vs/
+.idea/
+*.log
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Env / secrets (none expected in Checkpoint 1)
+.env
+.env.*
+*.pfx
+
+# Test / coverage
+coverage/
+TestResults/
+
+# Local WebView / logs (runtime)
+**/logs/

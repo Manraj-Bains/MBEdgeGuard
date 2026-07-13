@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationTitle>MB EdgeGuard</ApplicationTitle>
+    <RootNamespace>EdgeGuard.Host</RootNamespace>
+    <AssemblyName>EdgeGuard.Host</AssemblyName>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4078.44" />
+  </ItemGroup>
+
+  <!-- Copy React production build into output/ui when present -->
+  <Target Name="CopyUiAssets" AfterTargets="Build">
+    <PropertyGroup>
+      <UiDistDir>$(MSBuildThisFileDirectory)..\EdgeGuard.UI\dist</UiDistDir>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(UiDistDir)\index.html')">
+      <UiFiles Include="$(UiDistDir)\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UiFiles)"
+          DestinationFiles="@(UiFiles->'$(OutputPath)ui\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true"
+          Condition="'@(UiFiles)' != ''" />
+  </Target>
+
+</Project>
