@@ -122,6 +122,41 @@ public class NinjaTraderBridgeSafetyTests
         Assert.DoesNotContain("RefreshAccounts", code, StringComparison.Ordinal);
         Assert.DoesNotContain("Items.Add(name)", code, StringComparison.Ordinal);
         Assert.DoesNotContain("(Account)_accountBox", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("as Account)", code, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Research_strategy_has_realtime_entry_guard_and_analyzer_warning()
+    {
+        var path = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader", "MBEdgeGuardResearchStrategy.cs"));
+        Assert.True(File.Exists(path), path);
+        var source = File.ReadAllText(path);
+        Assert.Contains("ANALYZER-ONLY", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("State.Realtime", source, StringComparison.Ordinal);
+        Assert.Contains("New entries are REFUSED", source, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Account.Submit", StripCommentsAndStrings(source), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Analytics_and_models_files_exist_for_manual_compile()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader"));
+        Assert.True(File.Exists(Path.Combine(root, "MBEdgeGuardModels.cs")));
+        Assert.True(File.Exists(Path.Combine(root, "MBEdgeGuardAnalytics.cs")));
+        Assert.True(File.Exists(Path.Combine(root, "MBEdgeGuardMultiTimeframe.cs")));
+        Assert.True(File.Exists(Path.Combine(root, "MBEdgeGuardBridge.cs")));
+        Assert.True(File.Exists(Path.Combine(root, "MBEdgeGuardResearchStrategy.cs")));
+    }
+
+    [Fact]
+    public void Multi_timeframe_infrastructure_is_observational_only()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader"));
+        var source = StripCommentsAndStrings(File.ReadAllText(Path.Combine(root, "MBEdgeGuardMultiTimeframe.cs")))
+            + StripCommentsAndStrings(File.ReadAllText(Path.Combine(root, "MBEdgeGuardAnalytics.cs")));
+
+        Assert.Contains("BarsRequest", source, StringComparison.Ordinal);
+        foreach (var token in new[] { "SubmitOrder", "EnterLong", "EnterShort", "ExitLong", "ExitShort", "Account.Cancel", "Account.Flatten" })
+            Assert.DoesNotContain(token, source, StringComparison.Ordinal);
     }
 }

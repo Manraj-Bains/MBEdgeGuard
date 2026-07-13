@@ -47,16 +47,8 @@ public sealed class MockMarketGenerator
                 Condition = ConditionForScenario()
             },
             Decision = DecisionForScenario(),
-            Risk = new RiskInfo
-            {
-                AccountName = null,
-                Position = "flat",
-                Quantity = 0,
-                UnrealizedPnl = null,
-                BufferRemaining = null,
-                MaximumPlannedRisk = null,
-                SuggestedContracts = null
-            }
+            Risk = RiskForScenario(),
+            Context = ContextForScenario()
         };
     }
 
@@ -113,33 +105,34 @@ public sealed class MockMarketGenerator
     private string DirectionForScenario() =>
         _scenario switch
         {
-            MockScenario.Ready => "up",
-            MockScenario.Blocked => "unclear",
+            MockScenario.Ready or MockScenario.TrendingUp or MockScenario.SetupEligibleDemo or MockScenario.CandidateObserved => "up",
+            MockScenario.TrendingDown => "down",
             _ => "unclear"
         };
 
     private string ActivityForScenario() =>
         _scenario switch
         {
-            MockScenario.Ready => "normal",
-            MockScenario.Blocked => "quiet",
+            MockScenario.LowVolume => "quiet",
+            MockScenario.HighVolatility or MockScenario.TrendingUp or MockScenario.TrendingDown => "very_active",
+            MockScenario.Blocked or MockScenario.NewsBlocked => "quiet",
             _ => "normal"
         };
 
     private string SpeedForScenario() =>
         _scenario switch
         {
-            MockScenario.Ready => "normal",
-            MockScenario.Blocked => "slow",
+            MockScenario.HighVolatility => "fast",
+            MockScenario.LowVolume or MockScenario.Blocked => "slow",
             _ => "normal"
         };
 
     private string ConditionForScenario() =>
         _scenario switch
         {
-            MockScenario.Ready => "trending",
-            MockScenario.Blocked => "unclear",
-            _ => "ranging"
+            MockScenario.Ready or MockScenario.TrendingUp or MockScenario.TrendingDown or MockScenario.SetupEligibleDemo => "trending",
+            MockScenario.Ranging or MockScenario.Wait => "ranging",
+            _ => "unclear"
         };
 
     private DecisionInfo DecisionForScenario() =>
@@ -154,7 +147,16 @@ public sealed class MockMarketGenerator
                 WhatToWaitFor = [],
                 Blockers = []
             },
-            MockScenario.Blocked => new DecisionInfo
+            MockScenario.SetupEligibleDemo => new DecisionInfo
+            {
+                State = "ready",
+                Headline = "SETUP ELIGIBLE",
+                Explanation =
+                    "DEMO — NOT VALIDATED TRADING ADVICE. Simulated evidence-gated eligibility for UI testing only. Profitability has not been established.",
+                WhatToWaitFor = [],
+                Blockers = []
+            },
+            MockScenario.Blocked or MockScenario.NewsBlocked => new DecisionInfo
             {
                 State = "blocked",
                 Headline = "TRADING BLOCKED (DEMO)",
@@ -167,8 +169,64 @@ public sealed class MockMarketGenerator
                 ],
                 Blockers =
                 [
-                    "Simulated high-impact event safety window (DEMO)"
+                    _scenario == MockScenario.NewsBlocked
+                        ? "Simulated high-impact economic event safety window (DEMO)"
+                        : "Simulated high-impact event safety window (DEMO)"
                 ]
+            },
+            MockScenario.RiskBlocked => new DecisionInfo
+            {
+                State = "blocked",
+                Headline = "RISK BLOCKED (DEMO)",
+                Explanation = "Simulated account-risk lockout. DEMO DATA only.",
+                WhatToWaitFor = ["Wait for risk lockout to clear in the selected risk profile"],
+                Blockers = ["Simulated daily loss / consecutive-loss lockout (DEMO)"]
+            },
+            MockScenario.ContextLoading => new DecisionInfo
+            {
+                State = "wait",
+                Headline = "DATA LOADING",
+                Explanation = "Simulated multi-timeframe history is still loading. DEMO DATA.",
+                WhatToWaitFor = ["Wait for historical bar bootstrap to finish"],
+                Blockers = []
+            },
+            MockScenario.CandidateObserved or MockScenario.ValidationDisabled => new DecisionInfo
+            {
+                State = "wait",
+                Headline = "CANDIDATE SETUP OBSERVED",
+                Explanation = "This setup is being recorded for research. Live trade guidance is not enabled. DEMO DATA.",
+                WhatToWaitFor = ["Import and activate a reviewed research report before guidance can unlock"],
+                Blockers = _scenario == MockScenario.ValidationDisabled
+                    ? ["Evidence-gated guidance is disabled"]
+                    : []
+            },
+            MockScenario.TrendingUp => new DecisionInfo
+            {
+                State = "wait",
+                Headline = "CONTEXT ACTIVE",
+                Explanation = "Simulated upward context is active. No validated guidance. DEMO DATA.",
+                WhatToWaitFor = ["Wait for a researched candidate setup"],
+                Blockers = []
+            },
+            MockScenario.TrendingDown => new DecisionInfo
+            {
+                State = "wait",
+                Headline = "CONTEXT ACTIVE",
+                Explanation = "Simulated downward context is active. No validated guidance. DEMO DATA.",
+                WhatToWaitFor = ["Wait for a researched candidate setup"],
+                Blockers = []
+            },
+            MockScenario.Ranging or MockScenario.LowVolume or MockScenario.HighVolatility => new DecisionInfo
+            {
+                State = "wait",
+                Headline = "WAIT FOR A BETTER SETUP",
+                Explanation = "Simulated market context is not offering a clear researched candidate. DEMO DATA.",
+                WhatToWaitFor =
+                [
+                    "Price structure must improve",
+                    "Activity/volatility filters must clear"
+                ],
+                Blockers = []
             },
             _ => new DecisionInfo
             {
@@ -183,4 +241,80 @@ public sealed class MockMarketGenerator
                 Blockers = []
             }
         };
+
+    private RiskInfo RiskForScenario() =>
+        _scenario switch
+        {
+            MockScenario.RiskBlocked => new RiskInfo
+            {
+                AccountName = "SIM DEMO",
+                Position = "flat",
+                Quantity = 0,
+                UnrealizedPnl = -520m,
+                BufferRemaining = null,
+                MaximumPlannedRisk = 100m,
+                SuggestedContracts = null
+            },
+            MockScenario.SetupEligibleDemo or MockScenario.Ready => new RiskInfo
+            {
+                AccountName = "SIM DEMO",
+                Position = "flat",
+                Quantity = 0,
+                UnrealizedPnl = 0m,
+                BufferRemaining = 1800m,
+                MaximumPlannedRisk = 100m,
+                SuggestedContracts = 1
+            },
+            _ => new RiskInfo
+            {
+                AccountName = null,
+                Position = "flat",
+                Quantity = 0,
+                UnrealizedPnl = null,
+                BufferRemaining = null,
+                MaximumPlannedRisk = null,
+                SuggestedContracts = null
+            }
+        };
+
+    private MarketContextInfo ContextForScenario()
+    {
+        var loading = _scenario == MockScenario.ContextLoading;
+        var healthy = !loading;
+        var news = _scenario switch
+        {
+            MockScenario.NewsBlocked => "blocked",
+            _ => "unavailable"
+        };
+        return new MarketContextInfo
+        {
+            AnalyticsVersion = "analytics-1.0.0",
+            StrategyVersion = "strategy-tcp-1.0.0",
+            SeriesHealth = new SeriesHealthInfo
+            {
+                M1 = loading ? "Loading" : "Healthy",
+                M5 = loading ? "Loading" : "Healthy",
+                M15 = loading ? "Loading" : "Healthy",
+                ConfM1 = healthy ? "Healthy" : "Loading",
+                ConfM5 = healthy ? "Healthy" : "Loading"
+            },
+            Vwap = healthy ? _last - 2.5m : null,
+            Atr1 = healthy ? 4.5m : null,
+            Atr5 = healthy ? 9.0m : null,
+            Atr15 = healthy ? 14.0m : null,
+            TrendEfficiency = healthy ? (_scenario is MockScenario.TrendingUp or MockScenario.TrendingDown or MockScenario.SetupEligibleDemo ? 0.72m : 0.28m) : null,
+            RelativeVolume = _scenario == MockScenario.LowVolume ? 0.45m : healthy ? 1.1m : null,
+            VwapCrossings = _scenario == MockScenario.Ranging ? 5 : 1,
+            NewsStatus = news,
+            NewsExplanation = news == "blocked"
+                ? "Simulated high-impact event safety window (DEMO DATA)."
+                : "Economic-event protection is unavailable because no current calendar has been imported.",
+            CandidateObserved = _scenario is MockScenario.CandidateObserved or MockScenario.ValidationDisabled or MockScenario.SetupEligibleDemo,
+            ValidationStatus = _scenario == MockScenario.SetupEligibleDemo ? "demo-not-validated" : "disabled",
+            ConfirmationInstrument = "ES DEMO",
+            ConfirmationAgreement = healthy ? "agrees" : "unavailable",
+            StopDistancePoints = healthy ? 12m : null,
+            PointValue = 2m
+        };
+    }
 }

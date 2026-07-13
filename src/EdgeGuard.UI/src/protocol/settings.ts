@@ -18,8 +18,18 @@ export function loadSettings(): AppSettings {
           : DEFAULT_SETTINGS.staleThresholdMs,
       selectedInstrument:
         parsed.selectedInstrument ?? DEFAULT_SETTINGS.selectedInstrument,
+      confirmationInstrument:
+        parsed.confirmationInstrument ?? DEFAULT_SETTINGS.confirmationInstrument,
       showTechnicalDetails:
         parsed.showTechnicalDetails ?? DEFAULT_SETTINGS.showTechnicalDetails,
+      humanReviewedResearch:
+        parsed.humanReviewedResearch ?? DEFAULT_SETTINGS.humanReviewedResearch,
+      evidenceGuidanceEnabled:
+        parsed.evidenceGuidanceEnabled ?? DEFAULT_SETTINGS.evidenceGuidanceEnabled,
+      researchReportJson:
+        parsed.researchReportJson ?? DEFAULT_SETTINGS.researchReportJson,
+      newsCalendarCsv: parsed.newsCalendarCsv ?? DEFAULT_SETTINGS.newsCalendarCsv,
+      riskProfileJson: parsed.riskProfileJson ?? DEFAULT_SETTINGS.riskProfileJson,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

@@ -5,6 +5,8 @@ import { DecisionCard, decisionFromSnapshot } from './components/DecisionCard';
 import { Header } from './components/Header';
 import { LiveMarketCard } from './components/LiveMarketCard';
 import { MarketCards } from './components/MarketCards';
+import { ResearchView } from './components/ResearchView';
+import { SessionHistoryView } from './components/SessionHistoryView';
 import { SessionLog } from './components/SessionLog';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar, type NavId } from './components/Sidebar';
@@ -13,7 +15,7 @@ import type { AppSettings, HostEnvelope, SessionLogEntry, Snapshot } from './pro
 import { loadSettings, saveSettings } from './protocol/settings';
 import styles from './styles/App.module.css';
 
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 
 export default function App() {
   const [nav, setNav] = useState<NavId>('overview');
@@ -64,7 +66,13 @@ export default function App() {
       beginnerMode: settings.beginnerMode,
       staleThresholdMs: settings.staleThresholdMs,
       selectedInstrument: settings.selectedInstrument,
+      confirmationInstrument: settings.confirmationInstrument,
       showTechnicalDetails: settings.showTechnicalDetails,
+      humanReviewedResearch: settings.humanReviewedResearch,
+      evidenceGuidanceEnabled: settings.evidenceGuidanceEnabled,
+      researchReportJson: settings.researchReportJson || undefined,
+      newsCalendarCsv: settings.newsCalendarCsv || undefined,
+      riskProfileJson: settings.riskProfileJson || undefined,
     });
   }, [settings]);
 
@@ -81,18 +89,12 @@ export default function App() {
 
   const guidanceEnabled =
     connectionState === 'live' &&
-    source !== 'ninjatrader' &&
     (decision.state === 'ready' || decision.state === 'wait' || decision.state === 'blocked');
 
-  // For NinjaTrader, still show wait guidance list (whatToWaitFor) but not "trading advice".
-  const ntGuidanceEnabled =
-    connectionState === 'live' &&
-    source === 'ninjatrader' &&
-    decision.state === 'wait';
-
-  const showOverview = nav === 'overview' || nav === 'coach';
-  const showProtection = nav === 'overview' || nav === 'protection';
-  const showHistory = nav === 'history' || nav === 'overview';
+  const showOverview = nav === 'overview';
+  const showCoach = nav === 'coach' || nav === 'overview';
+  const showProtection = nav === 'protection' || nav === 'overview';
+  const showHistory = nav === 'history';
 
   return (
     <div className={styles.appShell}>
@@ -120,13 +122,28 @@ export default function App() {
         <main className={styles.content}>
           {nav === 'settings' ? (
             <SettingsView settings={settings} onChange={setSettings} />
+          ) : nav === 'research' ? (
+            <ResearchView
+              settings={settings}
+              onChange={setSettings}
+              sourceLabel={
+                source === 'ninjatrader'
+                  ? 'NINJATRADER DATA'
+                  : source === 'mock'
+                    ? 'DEMO DATA'
+                    : 'NO DATA'
+              }
+              validationStatus={snapshot?.context?.validationStatus}
+            />
+          ) : showHistory ? (
+            <SessionHistoryView snapshot={snapshot} logEntries={logs} />
           ) : (
             <>
-              {showOverview && (
+              {showCoach && (
                 <DecisionCard
                   {...decision}
                   dataAgeMs={dataAgeMs}
-                  guidanceEnabled={guidanceEnabled || ntGuidanceEnabled}
+                  guidanceEnabled={guidanceEnabled}
                 />
               )}
 
@@ -139,15 +156,16 @@ export default function App() {
                       beginnerMode={settings.beginnerMode}
                     />
                   )}
-                  {showOverview && source === 'ninjatrader' && (
+                  {showCoach && source === 'ninjatrader' && (
                     <LiveMarketCard market={snapshot?.market ?? null} />
                   )}
-                  {showOverview && (
+                  {showCoach && (
                     <TechnicalDetails
                       snapshot={snapshot}
                       connectionState={connectionState}
                       dataAgeMs={dataAgeMs}
-                      defaultOpen={settings.showTechnicalDetails}
+                      defaultOpen={settings.showTechnicalDetails || nav === 'coach'}
+                      advanced={!settings.beginnerMode || nav === 'coach'}
                     />
                   )}
                 </div>
@@ -159,7 +177,7 @@ export default function App() {
                       configured={snapshot?.bridge?.configured}
                     />
                   )}
-                  {showHistory && <SessionLog entries={logs} />}
+                  {showOverview && <SessionLog entries={logs} />}
                 </div>
               </div>
             </>

@@ -1,0 +1,16 @@
+{
+  "profileName": "generic-example",
+  "accountNameMapping": "Sim101",
+  "accountStartingReference": null,
+  "failureThreshold": null,
+  "dailyLossLimit": null,
+  "maximumUserRiskPerTrade": 100,
+  "maximumContracts": 2,
+  "dailyTradeLimit": null,
+  "consecutiveLossLockout": 3,
+  "cooldownMinutes": 30,
+  "permittedInstruments": [],
+  "userNotes": "Example profile. Do not hard-code prop-firm rules.",
+  "ruleSource": "user",
+  "reviewedDateUtc": null
+}

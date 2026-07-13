@@ -1,0 +1,4 @@
+timestamp_utc,title,impact,currency,source,source_url,notes
+# Sample only — not real economic events
+2026-07-13T12:30:00Z,Sample High Impact Event,High,USD,example,https://example.test,Replace with a current imported calendar
+2026-07-14T14:00:00Z,Sample Medium Impact Event,Medium,USD,example,https://example.test,DEMO PLACEHOLDER

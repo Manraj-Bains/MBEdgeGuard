@@ -11,6 +11,40 @@ export const DecisionStateSchema = z.enum([
 export const ConnectionStateSchema = z.enum(['live', 'offline', 'stale']);
 export const SourceSchema = z.enum(['mock', 'ninjatrader']);
 
+export const MarketContextSchema = z
+  .object({
+    analyticsVersion: z.string().optional(),
+    strategyVersion: z.string().optional(),
+    seriesHealth: z
+      .object({
+        m1: z.string().optional(),
+        m5: z.string().optional(),
+        m15: z.string().optional(),
+        confM1: z.string().optional(),
+        confM5: z.string().optional(),
+      })
+      .optional(),
+    vwap: z.number().nullable().optional(),
+    atr1: z.number().nullable().optional(),
+    atr5: z.number().nullable().optional(),
+    atr15: z.number().nullable().optional(),
+    trendEfficiency: z.number().nullable().optional(),
+    relativeVolume: z.number().nullable().optional(),
+    vwapCrossings: z.number().int().nullable().optional(),
+    newsStatus: z.string().optional(),
+    newsExplanation: z.string().optional(),
+    candidateObserved: z.boolean().optional(),
+    validationStatus: z.string().optional(),
+    guidanceActivated: z.boolean().optional(),
+    confirmationInstrument: z.string().nullable().optional(),
+    confirmationAgreement: z.string().optional(),
+    liveDecisionState: z.string().optional(),
+    technicalEvidence: z.array(z.string()).optional(),
+    stopDistancePoints: z.number().nullable().optional(),
+    pointValue: z.number().nullable().optional(),
+  })
+  .optional();
+
 export const SnapshotSchema = z.object({
   schemaVersion: z.literal(1),
   type: z.literal('snapshot'),
@@ -57,6 +91,7 @@ export const SnapshotSchema = z.object({
     maximumPlannedRisk: z.number().nullable(),
     suggestedContracts: z.number().int().nullable(),
   }),
+  context: MarketContextSchema,
   bridge: z
     .object({
       configured: z.boolean().optional(),
@@ -65,6 +100,17 @@ export const SnapshotSchema = z.object({
       instrumentSubscribed: z.boolean().optional(),
       accountSubscribed: z.boolean().optional(),
       lastError: z.string().nullable().optional(),
+    })
+    .optional(),
+  sessionReview: z
+    .object({
+      tradesTaken: z.number().optional(),
+      validSetupTrades: z.number().optional(),
+      tradesOutsideEligibility: z.number().optional(),
+      consecutiveLosses: z.number().optional(),
+      decisionEvents: z.number().optional(),
+      overtradingWarning: z.boolean().optional(),
+      missingDataWarnings: z.number().optional(),
     })
     .optional(),
 });
@@ -95,12 +141,24 @@ export interface AppSettings {
   beginnerMode: boolean;
   staleThresholdMs: number;
   selectedInstrument: string;
+  confirmationInstrument: string;
   showTechnicalDetails: boolean;
+  humanReviewedResearch: boolean;
+  evidenceGuidanceEnabled: boolean;
+  researchReportJson: string;
+  newsCalendarCsv: string;
+  riskProfileJson: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   beginnerMode: true,
   staleThresholdMs: 2000,
   selectedInstrument: 'MNQ DEMO',
+  confirmationInstrument: '',
   showTechnicalDetails: false,
+  humanReviewedResearch: false,
+  evidenceGuidanceEnabled: false,
+  researchReportJson: '',
+  newsCalendarCsv: '',
+  riskProfileJson: '',
 };

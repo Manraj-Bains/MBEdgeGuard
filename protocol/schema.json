@@ -33,6 +33,7 @@
         "market": { "$ref": "#/$defs/marketInfo" },
         "decision": { "$ref": "#/$defs/decisionInfo" },
         "risk": { "$ref": "#/$defs/riskInfo" },
+        "context": { "$ref": "#/$defs/marketContextInfo" },
         "bridge": { "$ref": "#/$defs/bridgeInfo" }
       },
       "additionalProperties": false
@@ -157,6 +158,44 @@
         "instrumentSubscribed": { "type": "boolean" },
         "accountSubscribed": { "type": "boolean" },
         "lastError": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "marketContextInfo": {
+      "type": "object",
+      "description": "Optional multi-timeframe analytics and validation context. Absent on Checkpoint 1/2 snapshots.",
+      "properties": {
+        "analyticsVersion": { "type": "string" },
+        "strategyVersion": { "type": "string" },
+        "seriesHealth": {
+          "type": "object",
+          "properties": {
+            "m1": { "type": "string" },
+            "m5": { "type": "string" },
+            "m15": { "type": "string" },
+            "confM1": { "type": "string" },
+            "confM5": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "vwap": { "type": ["number", "null"] },
+        "atr1": { "type": ["number", "null"] },
+        "atr5": { "type": ["number", "null"] },
+        "atr15": { "type": ["number", "null"] },
+        "trendEfficiency": { "type": ["number", "null"] },
+        "relativeVolume": { "type": ["number", "null"] },
+        "vwapCrossings": { "type": ["integer", "null"] },
+        "newsStatus": { "type": "string" },
+        "newsExplanation": { "type": "string" },
+        "candidateObserved": { "type": "boolean" },
+        "validationStatus": { "type": "string" },
+        "guidanceActivated": { "type": "boolean" },
+        "confirmationInstrument": { "type": ["string", "null"] },
+        "confirmationAgreement": { "type": "string" },
+        "liveDecisionState": { "type": "string" },
+        "technicalEvidence": { "type": "array", "items": { "type": "string" } },
+        "stopDistancePoints": { "type": ["number", "null"] },
+        "pointValue": { "type": ["number", "null"] }
       },
       "additionalProperties": false
     }

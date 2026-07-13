@@ -6,6 +6,7 @@ export type NavId =
   | 'coach'
   | 'protection'
   | 'history'
+  | 'research'
   | 'settings';
 
 interface SidebarProps {
@@ -23,6 +24,7 @@ const NAV: { id: NavId; label: string }[] = [
   { id: 'coach', label: 'Live Coach' },
   { id: 'protection', label: 'Account Protection' },
   { id: 'history', label: 'Session History' },
+  { id: 'research', label: 'Research' },
   { id: 'settings', label: 'Settings' },
 ];
 

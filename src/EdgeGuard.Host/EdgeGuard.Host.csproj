@@ -16,6 +16,14 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4078.44" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\EdgeGuard.Analytics\EdgeGuard.Analytics.csproj" />
+    <ProjectReference Include="..\EdgeGuard.NewsCalendar\EdgeGuard.NewsCalendar.csproj" />
+    <ProjectReference Include="..\EdgeGuard.Research\EdgeGuard.Research.csproj" />
+    <ProjectReference Include="..\EdgeGuard.Validation\EdgeGuard.Validation.csproj" />
+    <ProjectReference Include="..\EdgeGuard.Risk\EdgeGuard.Risk.csproj" />
+  </ItemGroup>
+
   <!-- Copy React production build into output/ui when present -->
   <Target Name="CopyUiAssets" AfterTargets="Build">
     <PropertyGroup>
@@ -24,10 +32,7 @@
     <ItemGroup Condition="Exists('$(UiDistDir)\index.html')">
       <UiFiles Include="$(UiDistDir)\**\*.*" />
     </ItemGroup>
-    <Copy SourceFiles="@(UiFiles)"
-          DestinationFiles="@(UiFiles->'$(OutputPath)ui\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true"
-          Condition="'@(UiFiles)' != ''" />
+    <Copy SourceFiles="@(UiFiles)" DestinationFiles="@(UiFiles->'$(OutputPath)ui\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(UiFiles)' != ''" />
   </Target>
 
 </Project>

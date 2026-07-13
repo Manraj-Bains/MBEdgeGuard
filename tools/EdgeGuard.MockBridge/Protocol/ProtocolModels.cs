@@ -15,7 +15,18 @@ public enum MockScenario
 {
     Wait,
     Blocked,
-    Ready
+    Ready,
+    ContextLoading,
+    TrendingUp,
+    TrendingDown,
+    Ranging,
+    LowVolume,
+    HighVolatility,
+    NewsBlocked,
+    RiskBlocked,
+    CandidateObserved,
+    ValidationDisabled,
+    SetupEligibleDemo
 }
 
 public sealed class SnapshotMessage
@@ -46,6 +57,9 @@ public sealed class SnapshotMessage
 
     [JsonPropertyName("risk")]
     public RiskInfo Risk { get; set; } = new();
+
+    [JsonPropertyName("context")]
+    public MarketContextInfo? Context { get; set; }
 }
 
 public sealed class HeartbeatMessage
@@ -145,4 +159,79 @@ public sealed class RiskInfo
 
     [JsonPropertyName("suggestedContracts")]
     public int? SuggestedContracts { get; set; }
+}
+
+public sealed class SeriesHealthInfo
+{
+    [JsonPropertyName("m1")]
+    public string? M1 { get; set; }
+
+    [JsonPropertyName("m5")]
+    public string? M5 { get; set; }
+
+    [JsonPropertyName("m15")]
+    public string? M15 { get; set; }
+
+    [JsonPropertyName("confM1")]
+    public string? ConfM1 { get; set; }
+
+    [JsonPropertyName("confM5")]
+    public string? ConfM5 { get; set; }
+}
+
+public sealed class MarketContextInfo
+{
+    [JsonPropertyName("analyticsVersion")]
+    public string? AnalyticsVersion { get; set; }
+
+    [JsonPropertyName("strategyVersion")]
+    public string? StrategyVersion { get; set; }
+
+    [JsonPropertyName("seriesHealth")]
+    public SeriesHealthInfo? SeriesHealth { get; set; }
+
+    [JsonPropertyName("vwap")]
+    public decimal? Vwap { get; set; }
+
+    [JsonPropertyName("atr1")]
+    public decimal? Atr1 { get; set; }
+
+    [JsonPropertyName("atr5")]
+    public decimal? Atr5 { get; set; }
+
+    [JsonPropertyName("atr15")]
+    public decimal? Atr15 { get; set; }
+
+    [JsonPropertyName("trendEfficiency")]
+    public decimal? TrendEfficiency { get; set; }
+
+    [JsonPropertyName("relativeVolume")]
+    public decimal? RelativeVolume { get; set; }
+
+    [JsonPropertyName("vwapCrossings")]
+    public int? VwapCrossings { get; set; }
+
+    [JsonPropertyName("newsStatus")]
+    public string? NewsStatus { get; set; }
+
+    [JsonPropertyName("newsExplanation")]
+    public string? NewsExplanation { get; set; }
+
+    [JsonPropertyName("candidateObserved")]
+    public bool? CandidateObserved { get; set; }
+
+    [JsonPropertyName("validationStatus")]
+    public string? ValidationStatus { get; set; }
+
+    [JsonPropertyName("confirmationInstrument")]
+    public string? ConfirmationInstrument { get; set; }
+
+    [JsonPropertyName("confirmationAgreement")]
+    public string? ConfirmationAgreement { get; set; }
+
+    [JsonPropertyName("stopDistancePoints")]
+    public decimal? StopDistancePoints { get; set; }
+
+    [JsonPropertyName("pointValue")]
+    public decimal? PointValue { get; set; }
 }

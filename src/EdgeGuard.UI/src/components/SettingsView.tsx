@@ -11,8 +11,8 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
     <section className={styles.panel} aria-label="Settings">
       <h2 className={styles.title}>Settings</h2>
       <p className={styles.sub}>
-        Preferences stay on this computer. They do not change trading decisions —
-        the bridge provides those.
+        Preferences stay on this computer. Real order submission is never available from this
+        dashboard. Evidence-gated guidance is managed on the Research page.
       </p>
 
       <div className={styles.row}>
@@ -49,7 +49,7 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
       </label>
 
       <label className={styles.field}>
-        <span className={styles.label}>Selected instrument</span>
+        <span className={styles.label}>Primary instrument label</span>
         <input
           className={styles.control}
           type="text"
@@ -57,6 +57,43 @@ export function SettingsView({ settings, onChange }: SettingsViewProps) {
           onChange={(e) =>
             onChange({ ...settings, selectedInstrument: e.target.value })
           }
+        />
+      </label>
+
+      <label className={styles.field}>
+        <span className={styles.label}>Confirmation instrument (exact NT full name)</span>
+        <input
+          className={styles.control}
+          type="text"
+          value={settings.confirmationInstrument}
+          onChange={(e) =>
+            onChange({ ...settings, confirmationInstrument: e.target.value })
+          }
+          placeholder="Leave blank if unused"
+        />
+      </label>
+
+      <label className={styles.field}>
+        <span className={styles.label}>News calendar CSV import</span>
+        <textarea
+          className={styles.textarea}
+          rows={5}
+          value={settings.newsCalendarCsv}
+          onChange={(e) => onChange({ ...settings, newsCalendarCsv: e.target.value })}
+          placeholder="timestamp_utc,title,impact,currency,source,source_url,notes"
+          aria-label="News calendar CSV"
+        />
+      </label>
+
+      <label className={styles.field}>
+        <span className={styles.label}>Risk profile JSON</span>
+        <textarea
+          className={styles.textarea}
+          rows={5}
+          value={settings.riskProfileJson}
+          onChange={(e) => onChange({ ...settings, riskProfileJson: e.target.value })}
+          placeholder="Paste config/risk-profile.example.json contents"
+          aria-label="Risk profile JSON"
         />
       </label>
 

@@ -2,13 +2,14 @@ using System.Text.Json;
 using System.Windows.Threading;
 using EdgeGuard.Host.Logging;
 using EdgeGuard.Host.Pipe;
+using EdgeGuard.Host.Platform;
 using EdgeGuard.Host.Protocol;
 using EdgeGuard.Host.State;
 
 namespace EdgeGuard.Host.Bridge;
 
 /// <summary>
-/// Coordinates named-pipe I/O, validation, stale detection, and UI forwarding.
+/// Coordinates named-pipe I/O, validation, stale detection, platform enrichment, and UI forwarding.
 /// </summary>
 public sealed class ConnectionManager : IAsyncDisposable
 {
@@ -20,6 +21,7 @@ public sealed class ConnectionManager : IAsyncDisposable
     private readonly NamedPipeClientService _pipe;
     private readonly MessageValidator _validator = new();
     private readonly ConnectionStateTracker _stateTracker = new();
+    private readonly PlatformServices _platform;
     private readonly JsonlLogger _logger;
     private readonly Dispatcher _dispatcher;
     private readonly CancellationTokenSource _cts = new();
@@ -27,12 +29,14 @@ public sealed class ConnectionManager : IAsyncDisposable
     private Task? _pipeTask;
     private string? _lastDecisionState;
     private string? _lastSource;
+    private string? _lastExecution;
     private SnapshotMessage? _latestSnapshot;
 
-    public ConnectionManager(Dispatcher dispatcher, JsonlLogger logger, string? pipeName = null)
+    public ConnectionManager(Dispatcher dispatcher, JsonlLogger logger, string? pipeName = null, PlatformServices? platform = null)
     {
         _dispatcher = dispatcher;
         _logger = logger;
+        _platform = platform ?? new PlatformServices();
         _pipe = new NamedPipeClientService(pipeName);
 
         _pipe.Connected += OnPipeConnected;
@@ -51,6 +55,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
     public ConnectionStateTracker StateTracker => _stateTracker;
     public SnapshotMessage? LatestSnapshot => _latestSnapshot;
+    public PlatformServices Platform => _platform;
 
     public event Action<HostToUiEnvelope>? UiMessage;
     public event Action<string, string>? SessionEvent;
@@ -69,6 +74,21 @@ public sealed class ConnectionManager : IAsyncDisposable
         {
             _stateTracker.StaleThresholdMs = threshold;
             _logger.Log("settings.staleThreshold", new { threshold });
+        }
+
+        _platform.ApplyUiSettings(new UiPlatformSettings
+        {
+            HumanReviewedResearch = settings.HumanReviewedResearch ?? false,
+            EvidenceGuidanceEnabled = settings.EvidenceGuidanceEnabled ?? false,
+            ResearchReportJson = settings.ResearchReportJson,
+            NewsCalendarCsv = settings.NewsCalendarCsv,
+            RiskProfileJson = settings.RiskProfileJson
+        });
+
+        if (_latestSnapshot is not null)
+        {
+            _dispatcher.BeginInvoke(() =>
+                PushSnapshot(_latestSnapshot, _stateTracker.LastSnapshotUtc ?? DateTimeOffset.UtcNow));
         }
     }
 
@@ -121,6 +141,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
             if (validation.Snapshot is { } snapshot)
             {
+                SnapshotDecisionEnricher.EnrichForHost(snapshot, _platform, dataStale: false, DateTimeOffset.UtcNow);
                 _latestSnapshot = snapshot;
                 _stateTracker.NoteSnapshot(receivedAt);
 
@@ -228,6 +249,27 @@ public sealed class ConnectionManager : IAsyncDisposable
         var now = DateTimeOffset.UtcNow;
         var state = _stateTracker.CurrentState;
         var ageMs = _stateTracker.GetDataAgeMs(now);
+        var dataStale = state == EffectiveConnectionState.Stale;
+
+        // Clone-like enrichment on a shallow copy of nested objects we mutate.
+        SnapshotDecisionEnricher.EnrichForHost(snapshot, _platform, dataStale, now);
+
+        if (!string.IsNullOrWhiteSpace(snapshot.Risk.LatestExecution) &&
+            !string.Equals(_lastExecution, snapshot.Risk.LatestExecution, StringComparison.Ordinal))
+        {
+            _lastExecution = snapshot.Risk.LatestExecution;
+            _platform.SessionReview.NoteObservedExecution(
+                snapshot.Risk.LatestExecution,
+                snapshot.Risk.Position,
+                snapshot.Risk.Quantity,
+                snapshot.Risk.AveragePrice,
+                wasEligible: string.Equals(snapshot.Decision.State, "ready", StringComparison.OrdinalIgnoreCase),
+                setupVersion: snapshot.Context?.StrategyVersion,
+                plannedStop: snapshot.Context?.StopDistancePoints,
+                plannedTarget: null,
+                ruleStatus: snapshot.Context?.ValidationStatus ?? "unknown");
+            RaiseSession("execution", $"Observed account execution: {snapshot.Risk.LatestExecution}");
+        }
 
         // Host overrides decision presentation for offline/stale.
         var effectiveDecision = snapshot.Decision;
@@ -255,6 +297,8 @@ public sealed class ConnectionManager : IAsyncDisposable
             };
         }
 
+        var sessionSummary = _platform.SessionReview.BuildSummary();
+
         var payload = new
         {
             schemaVersion = snapshot.SchemaVersion,
@@ -270,7 +314,9 @@ public sealed class ConnectionManager : IAsyncDisposable
             market = snapshot.Market,
             decision = effectiveDecision,
             risk = snapshot.Risk,
-            bridge = snapshot.Bridge
+            context = snapshot.Context,
+            bridge = snapshot.Bridge,
+            sessionReview = sessionSummary
         };
 
         var envelope = new HostToUiEnvelope

@@ -20,6 +20,7 @@ using NinjaTrader.Data;
 using NinjaTrader.Gui;
 using NinjaTrader.Gui.Tools;
 using NinjaTrader.NinjaScript;
+using NinjaTrader.NinjaScript.AddOns.MBEdgeGuard;
 #endregion
 
 namespace NinjaTrader.NinjaScript.AddOns
@@ -146,6 +147,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 		private string _latestExecution = null;
 		private string _connectionProvider = "NinjaTrader";
 		private bool _ntConnected = true;
+		private MultiTimeframeController _mtf;
 
 		public static BridgeRuntime Instance
 		{
@@ -242,7 +244,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 			}
 		}
 
-		public string ApplyAndStart(string instrumentFullName, string accountName, int snapshotsPerSecond)
+		public string ApplyAndStart(string instrumentFullName, string accountName, int snapshotsPerSecond, string confirmationInstrumentFullName)
 		{
 			lock (_stateGate)
 			{
@@ -260,6 +262,22 @@ namespace NinjaTrader.NinjaScript.AddOns
 					_lastError = "Account not found: " + accountName;
 					_latest = SnapshotState.CreateSetupRequired(_lastError);
 					return _lastError;
+				}
+
+				if (!string.IsNullOrWhiteSpace(confirmationInstrumentFullName))
+				{
+					Instrument confirmation = Instrument.GetInstrument(confirmationInstrumentFullName);
+					if (confirmation == null)
+					{
+						_lastError = "Confirmation instrument not found: " + confirmationInstrumentFullName;
+						_latest = SnapshotState.CreateSetupRequired(_lastError);
+						return _lastError;
+					}
+					_settings.ConfirmationInstrumentFullName = confirmation.FullName;
+				}
+				else
+				{
+					_settings.ConfirmationInstrumentFullName = string.Empty;
 				}
 
 				_settings.InstrumentFullName = instrument.FullName;
@@ -317,13 +335,27 @@ namespace NinjaTrader.NinjaScript.AddOns
 			account.ExecutionUpdate += OnExecutionUpdate;
 			_accountSubscribed = true;
 			_running = true;
+			Instrument confirmation = string.IsNullOrWhiteSpace(settings.ConfirmationInstrumentFullName)
+				? null
+				: Instrument.GetInstrument(settings.ConfirmationInstrumentFullName);
+			_mtf = new MultiTimeframeController();
+			_mtf.ContextUpdated += OnMultiTimeframeContextUpdated;
+			_mtf.Start(instrument, confirmation, settings.HistoricalLookbackDays);
 
 			RefreshSnapshotFromCurrentState("LIVE DATA CONNECTED",
-				"Real NinjaTrader data is flowing. Trading analysis has not been enabled yet.");
+				"Real NinjaTrader data is flowing. Multi-timeframe context is loading.");
 		}
 
 		private void StopSubscriptionsInternal()
 		{
+			if (_mtf != null)
+			{
+				try { _mtf.ContextUpdated -= OnMultiTimeframeContextUpdated; } catch { }
+				try { _mtf.Stop(); } catch { }
+				try { _mtf.Dispose(); } catch { }
+				_mtf = null;
+			}
+
 			if (_marketSubscribed && _instrument != null)
 			{
 				Instrument instrument = _instrument;
@@ -358,6 +390,19 @@ namespace NinjaTrader.NinjaScript.AddOns
 			_instrument = null;
 			_account = null;
 			_workingOrderCount = 0;
+		}
+
+		private void OnMultiTimeframeContextUpdated(object sender, EventArgs e)
+		{
+			lock (_stateGate)
+			{
+				if (!_running)
+					return;
+				SnapshotState next = _latest.Clone();
+				ApplyMultiTimeframeContext(next);
+				ApplyNeutralDecision(next);
+				_latest = next;
+			}
 		}
 
 		internal static Account FindAccount(string accountName)
@@ -423,11 +468,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 					if (last.HasValue) next.Last = last;
 					if (lastTradeVolume.HasValue) next.LastTradeVolume = lastTradeVolume;
 
-					// Do not fabricate session volume or analysis fields.
-					next.Direction = "unclear";
-					next.Activity = "normal";
-					next.Speed = "normal";
-					next.Condition = "unclear";
+					ApplyMultiTimeframeContext(next);
 					ApplyNeutralDecision(next);
 					_latest = next;
 				}
@@ -631,6 +672,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 			next.Activity = "normal";
 			next.Speed = "normal";
 			next.Condition = "unclear";
+			ApplyMultiTimeframeContext(next);
 			next.Headline = headline;
 			next.Explanation = explanation;
 			next.DecisionState = _ntConnected ? "wait" : "offline";
@@ -642,6 +684,30 @@ namespace NinjaTrader.NinjaScript.AddOns
 			if (_instrument != null && _instrument.MasterInstrument != null)
 				next.TickSize = _instrument.MasterInstrument.TickSize;
 			_latest = next;
+		}
+
+		private void ApplyMultiTimeframeContext(SnapshotState next)
+		{
+			if (_mtf == null)
+			{
+				next.ContextStatus = "loading";
+				next.ContextJson = null;
+				return;
+			}
+
+			EgMultiTimeframeSnapshot context = _mtf.GetSnapshotContext();
+			next.ContextJson = SnapshotState.ContextToJson(context);
+			bool healthy = context.M1Health == EgSeriesHealth.Healthy
+				&& context.M5Health == EgSeriesHealth.Healthy
+				&& context.M15Health == EgSeriesHealth.Healthy;
+			next.ContextStatus = healthy ? "active" : "loading";
+			if (healthy)
+			{
+				next.Direction = context.Direction;
+				next.Activity = context.Activity;
+				next.Speed = context.Speed;
+				next.Condition = context.Condition;
+			}
 		}
 
 		private static void ApplyNeutralDecision(SnapshotState next)
@@ -666,12 +732,22 @@ namespace NinjaTrader.NinjaScript.AddOns
 				return;
 			}
 
+			if (string.Equals(next.ContextStatus, "loading", StringComparison.OrdinalIgnoreCase))
+			{
+				next.DecisionState = "wait";
+				next.Headline = "DATA LOADING";
+				next.Explanation = "Historical multi-timeframe bars are loading for observational context.";
+				next.WhatToWaitFor = new List<string> { "Wait for 1m, 5m, and 15m historical series to become healthy." };
+				next.Blockers = new List<string>();
+				return;
+			}
+
 			next.DecisionState = "wait";
-			next.Headline = "LIVE DATA CONNECTED";
-			next.Explanation = "Real NinjaTrader data is flowing. Trading analysis has not been enabled yet.";
-			next.WhatToWaitFor = new List<string> { "Market-analysis engine will be added and tested in a later checkpoint." };
+			next.Headline = "CONTEXT ACTIVE";
+			next.Explanation = "Multi-timeframe market context is observational only; research and guidance remain locked.";
+			next.WhatToWaitFor = new List<string> { "Research validation and guidance remain locked; no trade decision is published." };
 			next.Blockers = new List<string>();
-			// Never publish ready from NinjaTrader in Checkpoint 2.
+			// Never publish ready from NinjaTrader.
 		}
 
 		private void RunPipeLoop(CancellationToken token)
@@ -792,9 +868,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 	internal sealed class BridgeSettings
 	{
 		public string InstrumentFullName = string.Empty;
+		public string ConfirmationInstrumentFullName = string.Empty;
 		public string AccountName = string.Empty;
 		public string PipeName = "MBEdgeGuard.Live.v1";
 		public int SnapshotsPerSecond = 5;
+		public int HistoricalLookbackDays = 30;
 
 		public bool IsConfigured
 		{
@@ -810,9 +888,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 			return new BridgeSettings
 			{
 				InstrumentFullName = InstrumentFullName,
+				ConfirmationInstrumentFullName = ConfirmationInstrumentFullName,
 				AccountName = AccountName,
 				PipeName = PipeName,
-				SnapshotsPerSecond = SnapshotsPerSecond
+				SnapshotsPerSecond = SnapshotsPerSecond,
+				HistoricalLookbackDays = HistoricalLookbackDays
 			};
 		}
 
@@ -849,6 +929,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 					string value = line.Substring(idx + 1).Trim();
 					if (string.Equals(key, "InstrumentFullName", StringComparison.OrdinalIgnoreCase))
 						settings.InstrumentFullName = value;
+					else if (string.Equals(key, "ConfirmationInstrumentFullName", StringComparison.OrdinalIgnoreCase))
+						settings.ConfirmationInstrumentFullName = value;
 					else if (string.Equals(key, "AccountName", StringComparison.OrdinalIgnoreCase))
 						settings.AccountName = value;
 					else if (string.Equals(key, "PipeName", StringComparison.OrdinalIgnoreCase))
@@ -858,6 +940,12 @@ namespace NinjaTrader.NinjaScript.AddOns
 						int n;
 						if (int.TryParse(value, out n))
 							settings.SnapshotsPerSecond = Math.Max(1, Math.Min(10, n));
+					}
+					else if (string.Equals(key, "HistoricalLookbackDays", StringComparison.OrdinalIgnoreCase))
+					{
+						int n;
+						if (int.TryParse(value, out n))
+							settings.HistoricalLookbackDays = Math.Max(1, Math.Min(90, n));
 					}
 				}
 			}
@@ -872,9 +960,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 			StringBuilder sb = new StringBuilder();
 			sb.AppendLine("# MB EdgeGuard Bridge settings (non-sensitive)");
 			sb.AppendLine("InstrumentFullName=" + InstrumentFullName);
+			sb.AppendLine("ConfirmationInstrumentFullName=" + ConfirmationInstrumentFullName);
 			sb.AppendLine("AccountName=" + AccountName);
 			sb.AppendLine("PipeName=" + PipeName);
 			sb.AppendLine("SnapshotsPerSecond=" + SnapshotsPerSecond.ToString(CultureInfo.InvariantCulture));
+			sb.AppendLine("HistoricalLookbackDays=" + HistoricalLookbackDays.ToString(CultureInfo.InvariantCulture));
 			File.WriteAllText(SettingsPath, sb.ToString());
 		}
 	}
@@ -921,6 +1011,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 		public bool InstrumentSubscribed;
 		public bool AccountSubscribed;
 		public string LastError = null;
+		public string ContextStatus = "loading";
+		public string ContextJson = null;
 
 		public SnapshotState Clone()
 		{
@@ -965,7 +1057,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 				DashboardConnected = DashboardConnected,
 				InstrumentSubscribed = InstrumentSubscribed,
 				AccountSubscribed = AccountSubscribed,
-				LastError = LastError
+				LastError = LastError,
+				ContextStatus = ContextStatus,
+				ContextJson = ContextJson
 			};
 		}
 
@@ -1043,6 +1137,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 			AppendNullableNumber(sb, "maximumPlannedRisk", MaximumPlannedRisk);
 			AppendNullableInt(sb, "suggestedContracts", SuggestedContracts, true);
 			sb.Append("},");
+			sb.Append("\"context\":");
+			sb.Append(string.IsNullOrEmpty(ContextJson) ? "null" : ContextJson);
+			sb.Append(',');
 			sb.Append("\"bridge\":{");
 			sb.Append("\"configured\":").Append(Configured ? "true" : "false").Append(',');
 			sb.Append("\"running\":").Append(Running ? "true" : "false").Append(',');
@@ -1054,6 +1151,32 @@ namespace NinjaTrader.NinjaScript.AddOns
 			else
 				sb.Append("\"lastError\":\"").Append(Esc(LastError)).Append("\"");
 			sb.Append("}}");
+			return sb.ToString();
+		}
+
+		public static string ContextToJson(EgMultiTimeframeSnapshot context)
+		{
+			if (context == null)
+				return "null";
+			StringBuilder sb = new StringBuilder(512);
+			sb.Append("{\"analyticsVersion\":\"").Append(Esc(EgAnalyticsVersions.AnalyticsVersion)).Append("\",");
+			sb.Append("\"strategyVersion\":\"").Append(Esc(EgAnalyticsVersions.StrategyVersion)).Append("\",");
+			sb.Append("\"seriesHealth\":{");
+			sb.Append("\"m1\":\"").Append(context.M1Health).Append("\",");
+			sb.Append("\"m5\":\"").Append(context.M5Health).Append("\",");
+			sb.Append("\"m15\":\"").Append(context.M15Health).Append("\",");
+			sb.Append("\"confM1\":\"").Append(context.ConfirmationM1Health).Append("\",");
+			sb.Append("\"confM5\":\"").Append(context.ConfirmationM5Health).Append("\"},");
+			AppendNullableNumber(sb, "vwap", context.Vwap);
+			AppendNullableNumber(sb, "atr1", context.Atr1);
+			AppendNullableNumber(sb, "atr5", context.Atr5);
+			AppendNullableNumber(sb, "atr15", context.Atr15);
+			AppendNullableNumber(sb, "trendEfficiency", context.TrendEfficiency);
+			sb.Append("\"newsStatus\":\"unavailable\",");
+			sb.Append("\"candidateObserved\":false,");
+			sb.Append("\"validationStatus\":\"disabled\",");
+			AppendNullableString(sb, "confirmationInstrument", context.ConfirmationInstrument);
+			sb.Append("\"confirmationAgreement\":\"").Append(Esc(context.ConfirmationAgreement)).Append("\"}");
 			return sb.ToString();
 		}
 
@@ -1129,6 +1252,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 	internal sealed class BridgeConfigWindow : Window
 	{
 		private readonly TextBox _instrumentBox;
+		private readonly TextBox _confirmationInstrumentBox;
 		private readonly AccountSelector _accountSelector;
 		private readonly TextBlock _statusBlock;
 		private readonly TextBlock _warningBlock;
@@ -1159,6 +1283,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 			_instrumentBox = new TextBox { Margin = new Thickness(0, 0, 0, 8) };
 			_instrumentBox.ToolTip = "Example format only: MNQ 09-26";
 			root.Children.Add(_instrumentBox);
+
+			root.Children.Add(Label("Confirmation instrument (optional; exact full name)"));
+			_confirmationInstrumentBox = new TextBox { Margin = new Thickness(0, 0, 0, 8) };
+			_confirmationInstrumentBox.ToolTip = "Example format only: ES 09-26 — leave blank if unused";
+			root.Children.Add(_confirmationInstrumentBox);
 
 			root.Children.Add(Label("Account"));
 			_accountSelector = new AccountSelector
@@ -1202,6 +1331,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 			BridgeSettings settings = BridgeRuntime.Instance.Settings;
 			_instrumentBox.Text = settings.InstrumentFullName;
+			_confirmationInstrumentBox.Text = settings.ConfirmationInstrumentFullName;
 			TryRestoreSavedAccount(settings);
 
 			Closed += (s, e) => CleanupSafely();
@@ -1276,7 +1406,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 			}
 
 			BridgeRuntime.Instance.EnsureStarted();
-			string error = BridgeRuntime.Instance.ApplyAndStart(found.FullName, account.Name, 5);
+			string confirmation = (_confirmationInstrumentBox.Text ?? string.Empty).Trim();
+			string error = BridgeRuntime.Instance.ApplyAndStart(found.FullName, account.Name, 5, confirmation);
 			if (error != null)
 				MessageBox.Show(this, error, "MB EdgeGuard Bridge");
 
@@ -1312,6 +1443,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 			sb.AppendLine("Bridge: " + (snap.Running ? "running" : "stopped"));
 			sb.AppendLine("Dashboard: " + (snap.DashboardConnected ? "connected" : "disconnected"));
 			sb.AppendLine("Instrument: " + (string.IsNullOrEmpty(settings.InstrumentFullName) ? "(not set)" : settings.InstrumentFullName));
+			sb.AppendLine("Confirmation: " + (string.IsNullOrEmpty(settings.ConfirmationInstrumentFullName) ? "(not set)" : settings.ConfirmationInstrumentFullName));
 			sb.AppendLine("Account: " + accountDisplay);
 			sb.AppendLine("Provider: " + snap.Provider);
 			sb.AppendLine("Last market update: " + (snap.MarketDataTimeUtc.HasValue ? snap.MarketDataTimeUtc.Value.ToString("o") : "n/a"));

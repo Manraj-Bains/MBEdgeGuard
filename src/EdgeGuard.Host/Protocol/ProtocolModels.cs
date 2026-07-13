@@ -31,6 +31,9 @@ public sealed class SnapshotMessage
     [JsonPropertyName("risk")]
     public RiskInfo Risk { get; set; } = new();
 
+    [JsonPropertyName("context")]
+    public MarketContextInfo? Context { get; set; }
+
     [JsonPropertyName("bridge")]
     public BridgeInfo? Bridge { get; set; }
 }
@@ -126,6 +129,99 @@ public sealed class MarketInfo
 
     [JsonPropertyName("condition")]
     public string Condition { get; set; } = "ranging";
+}
+
+public sealed class SeriesHealthInfo
+{
+    [JsonPropertyName("m1")]
+    public string? M1 { get; set; }
+
+    [JsonPropertyName("m5")]
+    public string? M5 { get; set; }
+
+    [JsonPropertyName("m15")]
+    public string? M15 { get; set; }
+
+    [JsonPropertyName("confM1")]
+    public string? ConfM1 { get; set; }
+
+    [JsonPropertyName("confM5")]
+    public string? ConfM5 { get; set; }
+}
+
+public sealed class MarketContextInfo
+{
+    [JsonPropertyName("analyticsVersion")]
+    public string? AnalyticsVersion { get; set; }
+
+    [JsonPropertyName("strategyVersion")]
+    public string? StrategyVersion { get; set; }
+
+    [JsonPropertyName("seriesHealth")]
+    public SeriesHealthInfo? SeriesHealth { get; set; }
+
+    [JsonPropertyName("vwap")]
+    public decimal? Vwap { get; set; }
+
+    [JsonPropertyName("atr1")]
+    public decimal? Atr1 { get; set; }
+
+    [JsonPropertyName("atr5")]
+    public decimal? Atr5 { get; set; }
+
+    [JsonPropertyName("atr15")]
+    public decimal? Atr15 { get; set; }
+
+    [JsonPropertyName("trendEfficiency")]
+    public decimal? TrendEfficiency { get; set; }
+
+    [JsonPropertyName("relativeVolume")]
+    public decimal? RelativeVolume { get; set; }
+
+    [JsonPropertyName("vwapCrossings")]
+    public int? VwapCrossings { get; set; }
+
+    [JsonPropertyName("newsStatus")]
+    public string? NewsStatus { get; set; }
+
+    [JsonPropertyName("newsExplanation")]
+    public string? NewsExplanation { get; set; }
+
+    [JsonPropertyName("candidateObserved")]
+    public bool? CandidateObserved { get; set; }
+
+    [JsonPropertyName("validationStatus")]
+    public string? ValidationStatus { get; set; }
+
+    [JsonPropertyName("guidanceActivated")]
+    public bool? GuidanceActivated { get; set; }
+
+    [JsonPropertyName("confirmationInstrument")]
+    public string? ConfirmationInstrument { get; set; }
+
+    [JsonPropertyName("confirmationAgreement")]
+    public string? ConfirmationAgreement { get; set; }
+
+    [JsonPropertyName("liveDecisionState")]
+    public string? LiveDecisionState { get; set; }
+
+    [JsonPropertyName("technicalEvidence")]
+    public List<string>? TechnicalEvidence { get; set; }
+
+    [JsonPropertyName("stopDistancePoints")]
+    public decimal? StopDistancePoints { get; set; }
+
+    [JsonPropertyName("pointValue")]
+    public decimal? PointValue { get; set; }
+
+    [JsonIgnore]
+    public string? SeriesHealthPrimary1m => SeriesHealth?.M1;
+
+    [JsonIgnore]
+    public string? SeriesHealthPrimary5m => SeriesHealth?.M5;
+
+    [JsonIgnore]
+    public string? SeriesHealthPrimary15m => SeriesHealth?.M15;
 }
 
 public sealed class DecisionInfo
@@ -244,6 +340,24 @@ public sealed class UiSettingsMessage
     [JsonPropertyName("selectedInstrument")]
     public string? SelectedInstrument { get; set; }
 
+    [JsonPropertyName("confirmationInstrument")]
+    public string? ConfirmationInstrument { get; set; }
+
     [JsonPropertyName("showTechnicalDetails")]
     public bool? ShowTechnicalDetails { get; set; }
+
+    [JsonPropertyName("humanReviewedResearch")]
+    public bool? HumanReviewedResearch { get; set; }
+
+    [JsonPropertyName("evidenceGuidanceEnabled")]
+    public bool? EvidenceGuidanceEnabled { get; set; }
+
+    [JsonPropertyName("researchReportJson")]
+    public string? ResearchReportJson { get; set; }
+
+    [JsonPropertyName("newsCalendarCsv")]
+    public string? NewsCalendarCsv { get; set; }
+
+    [JsonPropertyName("riskProfileJson")]
+    public string? RiskProfileJson { get; set; }
 }

@@ -1,0 +1,13 @@
+{
+  "sessionTimezone": "America/New_York",
+  "regularOpen": "09:30",
+  "regularClose": "16:00",
+  "openingRangeMinutes": 30,
+  "lunchStart": "12:00",
+  "lunchEnd": "13:00",
+  "atrPeriod": 14,
+  "relativeVolumeBaselineSessions": 20,
+  "staleThresholdMs": 2000,
+  "evidenceGatedGuidance": false,
+  "notes": "Example only. Real guidance stays disabled until research activation."
+}
