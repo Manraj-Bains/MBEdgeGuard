@@ -202,6 +202,42 @@ public sealed class MarketContextInfo
     [JsonPropertyName("confirmationAgreement")]
     public string? ConfirmationAgreement { get; set; }
 
+    [JsonPropertyName("confirmationUnavailableReason")]
+    public string? ConfirmationUnavailableReason { get; set; }
+
+    [JsonPropertyName("contextReady")]
+    public bool? ContextReady { get; set; }
+
+    [JsonPropertyName("contextReadyReason")]
+    public string? ContextReadyReason { get; set; }
+
+    [JsonPropertyName("vwapUnavailableReason")]
+    public string? VwapUnavailableReason { get; set; }
+
+    [JsonPropertyName("atr1UnavailableReason")]
+    public string? Atr1UnavailableReason { get; set; }
+
+    [JsonPropertyName("atr5UnavailableReason")]
+    public string? Atr5UnavailableReason { get; set; }
+
+    [JsonPropertyName("atr15UnavailableReason")]
+    public string? Atr15UnavailableReason { get; set; }
+
+    [JsonPropertyName("trendEfficiencyUnavailableReason")]
+    public string? TrendEfficiencyUnavailableReason { get; set; }
+
+    [JsonPropertyName("relativeVolumeUnavailableReason")]
+    public string? RelativeVolumeUnavailableReason { get; set; }
+
+    [JsonPropertyName("vwapCrossingsUnavailableReason")]
+    public string? VwapCrossingsUnavailableReason { get; set; }
+
+    [JsonPropertyName("diagnosticsErrors")]
+    public List<string>? DiagnosticsErrors { get; set; }
+
+    [JsonPropertyName("series")]
+    public List<SeriesDiagnosticsInfo>? Series { get; set; }
+
     [JsonPropertyName("liveDecisionState")]
     public string? LiveDecisionState { get; set; }
 
@@ -222,6 +258,63 @@ public sealed class MarketContextInfo
 
     [JsonIgnore]
     public string? SeriesHealthPrimary15m => SeriesHealth?.M15;
+}
+
+public sealed class SeriesDiagnosticsInfo
+{
+    [JsonPropertyName("seriesKey")]
+    public string? SeriesKey { get; set; }
+
+    [JsonPropertyName("instrumentFullName")]
+    public string? InstrumentFullName { get; set; }
+
+    [JsonPropertyName("intervalType")]
+    public string? IntervalType { get; set; }
+
+    [JsonPropertyName("intervalValue")]
+    public int? IntervalValue { get; set; }
+
+    [JsonPropertyName("health")]
+    public string? Health { get; set; }
+
+    [JsonPropertyName("barsLoaded")]
+    public int? BarsLoaded { get; set; }
+
+    [JsonPropertyName("minimumBarsRequired")]
+    public int? MinimumBarsRequired { get; set; }
+
+    [JsonPropertyName("analyticsReady")]
+    public bool? AnalyticsReady { get; set; }
+
+    [JsonPropertyName("requestStartUtc")]
+    public DateTimeOffset? RequestStartUtc { get; set; }
+
+    [JsonPropertyName("requestCompletedUtc")]
+    public DateTimeOffset? RequestCompletedUtc { get; set; }
+
+    [JsonPropertyName("firstBarUtc")]
+    public DateTimeOffset? FirstBarUtc { get; set; }
+
+    [JsonPropertyName("latestCompletedBarUtc")]
+    public DateTimeOffset? LatestCompletedBarUtc { get; set; }
+
+    [JsonPropertyName("latestRealtimeUpdateUtc")]
+    public DateTimeOffset? LatestRealtimeUpdateUtc { get; set; }
+
+    [JsonPropertyName("callbackErrorCode")]
+    public string? CallbackErrorCode { get; set; }
+
+    [JsonPropertyName("callbackErrorMessage")]
+    public string? CallbackErrorMessage { get; set; }
+
+    [JsonPropertyName("processingError")]
+    public string? ProcessingError { get; set; }
+
+    [JsonPropertyName("staleReason")]
+    public string? StaleReason { get; set; }
+
+    [JsonPropertyName("gapWarning")]
+    public string? GapWarning { get; set; }
 }
 
 public sealed class DecisionInfo

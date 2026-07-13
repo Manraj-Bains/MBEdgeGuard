@@ -142,6 +142,65 @@ public class AnalyticsFormulaTests
     }
 
     [Fact]
+    public void Bar_series_gap_does_not_force_missing_and_bootstrap_becomes_healthy()
+    {
+        var buffer = new BarSeriesBuffer(100, minimumBarsForHealthy: 3);
+        Assert.Equal(SeriesHealth.Loading, buffer.Health);
+
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.True(buffer.TryAddCompleted(new OhlcvBar
+            {
+                StartUtc = DateTimeOffset.Parse("2026-01-01T00:00:00Z").AddMinutes(i),
+                EndUtc = DateTimeOffset.Parse("2026-01-01T00:01:00Z").AddMinutes(i),
+                Open = 1, High = 2, Low = 1, Close = 1.5m, Volume = 10, IsComplete = true
+            }));
+        }
+
+        // Weekend/session gap previously incorrectly forced Missing permanently.
+        Assert.True(buffer.TryAddCompleted(new OhlcvBar
+        {
+            StartUtc = DateTimeOffset.Parse("2026-01-02T14:00:00Z"),
+            EndUtc = DateTimeOffset.Parse("2026-01-02T14:01:00Z"),
+            Open = 1, High = 2, Low = 1, Close = 1.5m, Volume = 10, IsComplete = true
+        }));
+        Assert.True(buffer.GapCount >= 1);
+        Assert.NotEqual(SeriesHealth.Missing, buffer.Health);
+
+        buffer.MarkBootstrapComplete();
+        Assert.Equal(SeriesHealth.Healthy, buffer.Health);
+        Assert.Equal(3, buffer.Bars.Count);
+    }
+
+    [Fact]
+    public void Relative_volume_unavailable_does_not_clear_atr()
+    {
+        var bars = new List<OhlcvBar>();
+        var start = DateTimeOffset.Parse("2026-01-01T14:00:00Z");
+        for (var i = 0; i < 20; i++)
+        {
+            bars.Add(new OhlcvBar
+            {
+                StartUtc = start.AddMinutes(i),
+                EndUtc = start.AddMinutes(i + 1),
+                Open = 100 + i,
+                High = 101 + i,
+                Low = 99 + i,
+                Close = 100.5m + i,
+                Volume = 10 + i,
+                IsComplete = true
+            });
+        }
+
+        var atr = WilderAtr.Compute(bars, 14);
+        Assert.NotNull(atr);
+        var rel = RelativeVolume.Compute(bars, bars[^1], new SessionClock(), baselineSessions: 20);
+        Assert.Null(rel.Value);
+        Assert.Contains("insufficient history", rel.UnavailableReason);
+        Assert.NotNull(atr);
+    }
+
+    [Fact]
     public void Important_levels_and_confirmation_agreement()
     {
         Assert.Equal(ConfirmationAgreement.Agrees,

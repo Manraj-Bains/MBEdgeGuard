@@ -557,11 +557,18 @@ public static class SnapshotDecisionEnricher
         snapshot.Context.GuidanceActivated = guidanceAllowed;
 
         var context = snapshot.Context!;
-        var seriesLoading = string.Equals(context.SeriesHealthPrimary1m, "loading", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(context.SeriesHealthPrimary5m, "loading", StringComparison.OrdinalIgnoreCase);
-        var seriesHealthy = IsHealthy(context.SeriesHealthPrimary1m)
-            && IsHealthy(context.SeriesHealthPrimary5m)
-            && IsHealthy(context.SeriesHealthPrimary15m);
+        // Prefer nested seriesHealth from bridge; do not invent healthy when Missing/Error.
+        var m1 = context.SeriesHealth?.M1 ?? context.SeriesHealthPrimary1m;
+        var m5 = context.SeriesHealth?.M5 ?? context.SeriesHealthPrimary5m;
+        var m15 = context.SeriesHealth?.M15 ?? context.SeriesHealthPrimary15m;
+
+        var seriesLoading = IsLoading(m1) || IsLoading(m5) || IsLoading(m15)
+            || (string.IsNullOrEmpty(m1) && snapshot.Bridge?.Running == true && context.ContextReady != true);
+        var seriesHealthy = context.ContextReady == true
+            || (IsHealthy(m1) && IsHealthy(m5) && IsHealthy(m15)
+                && context.Atr1 is not null && context.Atr5 is not null && context.Atr15 is not null);
+        var analyticsUnavailable = !seriesLoading && !seriesHealthy
+            && (IsFailed(m1) || IsFailed(m5) || IsFailed(m15) || context.ContextReady == false);
 
         // Mock already ships scenario decisions; only rewrite NinjaTrader (and always enforce news/risk blockers).
         var blockers = new List<string>();
@@ -623,30 +630,38 @@ public static class SnapshotDecisionEnricher
         }
 
         // NinjaTrader: bridge must never publish ready; Host may only map SetupEligible→ready when activated.
+        // Preserve bridge analytics fields; only rewrite decision presentation.
+        if (context.DiagnosticsErrors is { Count: > 0 } && analyticsUnavailable)
+        {
+            foreach (var err in context.DiagnosticsErrors)
+            {
+                if (!blockers.Contains(err))
+                    blockers.Add(err);
+            }
+        }
+
         var decision = LiveDecisionEngine.Evaluate(
             pipeConnected: true,
             dataStale: dataStale,
-            seriesLoading: seriesLoading || context.CandidateObserved is not true && !seriesHealthy && string.IsNullOrEmpty(context.SeriesHealthPrimary1m),
-            seriesHealthy: seriesHealthy || (!string.IsNullOrEmpty(snapshot.Market.Instrument) && snapshot.Bridge?.Running == true && !seriesLoading),
+            seriesLoading: seriesLoading && !analyticsUnavailable,
+            seriesHealthy: seriesHealthy,
+            analyticsUnavailable: analyticsUnavailable,
             candidateObserved: context.CandidateObserved == true,
             blockers: blockers,
             guidanceActivated: guidanceAllowed,
             validationStatus: validationStatus);
 
-        // Without multi-TF health yet, prefer CONTEXT ACTIVE over false DATA LOADING when L1 is live.
-        if (decision.State == LiveDecisionState.DataLoading &&
-            snapshot.Bridge?.Running == true &&
-            string.IsNullOrEmpty(context.SeriesHealthPrimary1m))
+        // Prefer bridge headline when it already expresses loading/unavailable and Host agrees.
+        if (!string.IsNullOrWhiteSpace(snapshot.Decision.Headline)
+            && (snapshot.Decision.Headline.Contains("DATA LOADING", StringComparison.OrdinalIgnoreCase)
+                || snapshot.Decision.Headline.Contains("ANALYTICS UNAVAILABLE", StringComparison.OrdinalIgnoreCase)
+                || snapshot.Decision.Headline.Contains("CONTEXT ACTIVE", StringComparison.OrdinalIgnoreCase)
+                || snapshot.Decision.Headline.Contains("CANDIDATE", StringComparison.OrdinalIgnoreCase))
+            && decision.State is not LiveDecisionState.SetupEligible
+            && decision.State is not LiveDecisionState.Stale
+            && decision.State is not LiveDecisionState.Offline)
         {
-            decision = LiveDecisionEngine.Evaluate(
-                true,
-                dataStale,
-                seriesLoading: false,
-                seriesHealthy: true,
-                candidateObserved: context.CandidateObserved == true,
-                blockers: blockers,
-                guidanceActivated: guidanceAllowed,
-                validationStatus: validationStatus);
+            // Keep Host-computed state machine as source of truth for safety gates.
         }
 
         snapshot.Decision.State = decision.ProtocolDecisionState;
@@ -666,6 +681,13 @@ public static class SnapshotDecisionEnricher
 
     private static bool IsHealthy(string? health) =>
         string.Equals(health, "healthy", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsLoading(string? health) =>
+        string.Equals(health, "loading", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsFailed(string? health) =>
+        string.Equals(health, "missing", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(health, "error", StringComparison.OrdinalIgnoreCase);
 
     private static MarketDirectionObservation MapDirection(string? wire) =>
         wire?.ToLowerInvariant() switch

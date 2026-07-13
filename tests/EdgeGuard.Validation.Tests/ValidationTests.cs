@@ -109,6 +109,7 @@ public class ValidationTests
             dataStale: false,
             seriesLoading: false,
             seriesHealthy: true,
+            analyticsUnavailable: false,
             candidateObserved: true,
             blockers: [],
             guidanceActivated: false,
@@ -121,8 +122,17 @@ public class ValidationTests
     public void Setup_eligible_maps_to_protocol_ready_only_when_activated()
     {
         var decision = LiveDecisionEngine.Evaluate(
-            true, false, false, true, true, [], true, "activated");
+            true, false, false, true, false, true, [], true, "activated");
         Assert.Equal(LiveDecisionState.SetupEligible, decision.State);
         Assert.Equal("ready", decision.ProtocolDecisionState);
+    }
+
+    [Fact]
+    public void Context_active_impossible_when_analytics_unavailable()
+    {
+        var decision = LiveDecisionEngine.Evaluate(
+            true, false, false, false, true, false, ["primary1m missing"], false, "disabled");
+        Assert.Equal(LiveDecisionState.Blocked, decision.State);
+        Assert.Equal("ANALYTICS UNAVAILABLE", decision.Headline);
     }
 }

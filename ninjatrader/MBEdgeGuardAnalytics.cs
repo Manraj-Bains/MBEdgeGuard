@@ -139,10 +139,30 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			return result;
 		}
 
+		public static int? CountVwapCrossings(IList<EgOhlcvBar> bars, double? vwap, int lookback)
+		{
+			if (!vwap.HasValue || bars == null || lookback < 2 || bars.Count < 2)
+				return null;
+			int start = Math.Max(1, bars.Count - lookback);
+			int crossings = 0;
+			int lastSign = 0;
+			for (int i = start; i < bars.Count; i++)
+			{
+				double close = bars[i].Close;
+				int sign = close > vwap.Value ? 1 : (close < vwap.Value ? -1 : 0);
+				if (sign == 0)
+					continue;
+				if (lastSign != 0 && sign != lastSign)
+					crossings++;
+				lastSign = sign;
+			}
+			return crossings;
+		}
+
 		public static string ObserveDirection(IList<EgOhlcvBar> bars, double? vwap)
 		{
 			if (bars == null || bars.Count < 2)
-				return "unclear";
+				return "unavailable";
 			double latest = bars[bars.Count - 1].Close;
 			double prior = bars[bars.Count - 2].Close;
 			if (vwap.HasValue)
@@ -152,34 +172,36 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			}
 			if (latest > prior) return "up";
 			if (latest < prior) return "down";
-			return "flat";
+			return "unclear";
 		}
 
 		public static string ObserveActivity(IList<EgOhlcvBar> bars, int lookback)
 		{
 			double? relative = RelativeVolume(bars, lookback);
-			if (!relative.HasValue) return "normal";
-			if (relative.Value >= 1.5) return "high";
-			if (relative.Value <= 0.65) return "low";
+			if (!relative.HasValue) return "unavailable";
+			if (relative.Value >= 1.5) return "very_active";
+			if (relative.Value <= 0.65) return "quiet";
 			return "normal";
 		}
 
 		public static string ObserveSpeed(IList<EgOhlcvBar> bars, int lookback)
 		{
 			if (bars == null || lookback < 2 || bars.Count < lookback)
-				return "normal";
+				return "unavailable";
 			double? atr = WilderAtr(bars, 14);
-			if (!atr.HasValue || atr.Value <= 0) return "normal";
+			if (!atr.HasValue || atr.Value <= 0) return "unavailable";
 			double move = Math.Abs(bars[bars.Count - 1].Close - bars[bars.Count - lookback].Close);
-			return move >= atr.Value * 1.5 ? "fast" : "normal";
+			if (move >= atr.Value * 1.5) return "fast";
+			if (move <= atr.Value * 0.35) return "slow";
+			return "normal";
 		}
 
 		public static string ObserveCondition(double? trendEfficiency, double? atr5, double? atr15)
 		{
-			if (!trendEfficiency.HasValue) return "unclear";
+			if (!trendEfficiency.HasValue) return "unavailable";
 			if (trendEfficiency.Value >= 0.55) return "trending";
-			if (trendEfficiency.Value <= 0.25) return "choppy";
-			return "mixed";
+			if (trendEfficiency.Value <= 0.25) return "ranging";
+			return "unclear";
 		}
 
 		// Stub intentionally returns null until enough same-timeframe history exists.
@@ -212,11 +234,20 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 
 		public static string ConfirmationAgreement(string primaryDirection, string confirmationDirection)
 		{
-			if (string.IsNullOrEmpty(confirmationDirection) || confirmationDirection == "unavailable" || confirmationDirection == "unclear")
+			if (string.IsNullOrEmpty(primaryDirection) || string.IsNullOrEmpty(confirmationDirection))
+				return "unavailable";
+			if (primaryDirection == "unavailable" || confirmationDirection == "unavailable")
+				return "unavailable";
+			if (primaryDirection == "unclear" || confirmationDirection == "unclear"
+				|| primaryDirection == "flat" || confirmationDirection == "flat")
 				return "unavailable";
 			if (primaryDirection == confirmationDirection && (primaryDirection == "up" || primaryDirection == "down"))
-				return "agree";
-			return "disagree";
+				return "agrees";
+			if ((primaryDirection == "up" || primaryDirection == "down")
+				&& (confirmationDirection == "up" || confirmationDirection == "down")
+				&& primaryDirection != confirmationDirection)
+				return "disagrees";
+			return "unavailable";
 		}
 	}
 

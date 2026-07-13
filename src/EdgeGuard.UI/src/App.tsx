@@ -154,6 +154,7 @@ export default function App() {
                       market={snapshot?.market ?? null}
                       source={source}
                       beginnerMode={settings.beginnerMode}
+                      context={snapshot?.context}
                     />
                   )}
                   {showCoach && source === 'ninjatrader' && (

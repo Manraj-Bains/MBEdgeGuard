@@ -210,6 +210,7 @@ public static class LiveDecisionEngine
         bool dataStale,
         bool seriesLoading,
         bool seriesHealthy,
+        bool analyticsUnavailable,
         bool candidateObserved,
         IEnumerable<string> blockers,
         bool guidanceActivated,
@@ -244,7 +245,21 @@ public static class LiveDecisionEngine
             {
                 State = LiveDecisionState.DataLoading,
                 Headline = "DATA LOADING",
-                Explanation = "Historical multi-timeframe bars are still loading.",
+                Explanation = "Historical market context is still being loaded from NinjaTrader.",
+                ValidationStatus = validationStatus
+            };
+        }
+
+        if (analyticsUnavailable)
+        {
+            return new LiveDecision
+            {
+                State = LiveDecisionState.Blocked,
+                Headline = "ANALYTICS UNAVAILABLE",
+                Explanation = "Required market context could not be calculated.",
+                Blockers = blockerList.Count > 0
+                    ? blockerList
+                    : ["Required primary multi-timeframe series are missing or in error."],
                 ValidationStatus = validationStatus
             };
         }

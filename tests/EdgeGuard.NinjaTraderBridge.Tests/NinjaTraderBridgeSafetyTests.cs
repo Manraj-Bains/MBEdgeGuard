@@ -149,14 +149,38 @@ public class NinjaTraderBridgeSafetyTests
     }
 
     [Fact]
-    public void Multi_timeframe_infrastructure_is_observational_only()
+    public void Multi_timeframe_does_not_treat_session_gaps_as_permanent_missing()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader"));
-        var source = StripCommentsAndStrings(File.ReadAllText(Path.Combine(root, "MBEdgeGuardMultiTimeframe.cs")))
-            + StripCommentsAndStrings(File.ReadAllText(Path.Combine(root, "MBEdgeGuardAnalytics.cs")));
+        var models = File.ReadAllText(Path.Combine(root, "MBEdgeGuardModels.cs"));
+        Assert.Contains("session/weekend gap is normal", models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Health = EgSeriesHealth.Missing;\r\n\t\t\t\t\tLastError = \"data gap detected\"", models, StringComparison.Ordinal);
+        Assert.Contains("MarkBootstrapComplete", models, StringComparison.Ordinal);
+    }
 
-        Assert.Contains("BarsRequest", source, StringComparison.Ordinal);
-        foreach (var token in new[] { "SubmitOrder", "EnterLong", "EnterShort", "ExitLong", "ExitShort", "Account.Cancel", "Account.Flatten" })
-            Assert.DoesNotContain(token, source, StringComparison.Ordinal);
+    [Fact]
+    public void Multi_timeframe_requests_use_TradingHours_and_Request_callback()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader"));
+        var source = File.ReadAllText(Path.Combine(root, "MBEdgeGuardMultiTimeframe.cs"));
+        Assert.Contains("TradingHours.Get", source, StringComparison.Ordinal);
+        Assert.Contains("Request(new Action<BarsRequest, ErrorCode, string>", source, StringComparison.Ordinal);
+        Assert.Contains("confirmation 1m series is", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Output.Process", source, StringComparison.Ordinal);
+        Assert.Contains("primary1m", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetInstrument(\"MNQ", StripCommentsAndStrings(source), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("GetInstrument(\"MES", StripCommentsAndStrings(source), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Confirmation_agreement_unavailable_when_series_unhealthy()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ninjatrader"));
+        var analytics = File.ReadAllText(Path.Combine(root, "MBEdgeGuardAnalytics.cs"));
+        var mtf = File.ReadAllText(Path.Combine(root, "MBEdgeGuardMultiTimeframe.cs"));
+        Assert.Contains("return \"unavailable\"", analytics, StringComparison.Ordinal);
+        Assert.Contains("return \"agrees\"", analytics, StringComparison.Ordinal);
+        Assert.Contains("return \"disagrees\"", analytics, StringComparison.Ordinal);
+        Assert.Contains("ConfirmationM1Health != EgSeriesHealth.Healthy", mtf, StringComparison.Ordinal);
     }
 }

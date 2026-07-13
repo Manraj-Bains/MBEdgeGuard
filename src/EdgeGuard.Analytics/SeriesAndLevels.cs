@@ -106,16 +106,21 @@ public static class ImportantLevels
 public sealed class BarSeriesBuffer
 {
     private readonly int _capacity;
+    private readonly int _minimumBarsForHealthy;
     private readonly List<OhlcvBar> _bars = new();
 
-    public BarSeriesBuffer(int capacity = 5000)
+    public BarSeriesBuffer(int capacity = 5000, int minimumBarsForHealthy = 20)
     {
         _capacity = Math.Max(100, capacity);
+        _minimumBarsForHealthy = Math.Max(2, minimumBarsForHealthy);
     }
 
     public IReadOnlyList<OhlcvBar> Bars => _bars;
     public SeriesHealth Health { get; private set; } = SeriesHealth.Loading;
     public string? LastError { get; private set; }
+    public string? LastGapWarning { get; private set; }
+    public int GapCount { get; private set; }
+    public bool BootstrapCompleted { get; private set; }
     public DateTimeOffset? LastBarEndUtc => _bars.Count == 0 ? null : _bars[^1].EndUtc;
 
     public bool TryAddCompleted(OhlcvBar bar)
@@ -135,11 +140,11 @@ public sealed class BarSeriesBuffer
                 return false;
             }
 
-            var expectedGap = bar.EndUtc - last.EndUtc;
-            if (expectedGap > TimeSpan.FromMinutes(30))
+            if (bar.EndUtc - last.EndUtc > TimeSpan.FromMinutes(30))
             {
-                Health = SeriesHealth.Missing;
-                LastError = "data gap detected";
+                // Overnight/weekend gaps are normal — record only; do not force Missing.
+                GapCount++;
+                LastGapWarning = "data gap detected between completed bars (session/weekend gap is normal)";
             }
         }
 
@@ -147,17 +152,38 @@ public sealed class BarSeriesBuffer
         while (_bars.Count > _capacity)
             _bars.RemoveAt(0);
 
-        if (Health is not SeriesHealth.Missing and not SeriesHealth.Error)
-            Health = SeriesHealth.Healthy;
+        if (Health is SeriesHealth.Error)
+            return true;
+
+        RefreshHealth();
         return true;
     }
 
+    public void MarkBootstrapComplete()
+    {
+        BootstrapCompleted = true;
+        RefreshHealth();
+    }
+
     public void MarkStale() => Health = SeriesHealth.Stale;
-    public void MarkLoading() => Health = SeriesHealth.Loading;
+    public void MarkLoading()
+    {
+        Health = SeriesHealth.Loading;
+        BootstrapCompleted = false;
+    }
+
     public void MarkError(string error)
     {
         Health = SeriesHealth.Error;
         LastError = error;
+        BootstrapCompleted = true;
+    }
+
+    public void MarkMissing(string reason)
+    {
+        Health = SeriesHealth.Missing;
+        LastError = reason;
+        BootstrapCompleted = true;
     }
 
     public void Clear()
@@ -165,6 +191,39 @@ public sealed class BarSeriesBuffer
         _bars.Clear();
         Health = SeriesHealth.Loading;
         LastError = null;
+        LastGapWarning = null;
+        GapCount = 0;
+        BootstrapCompleted = false;
+    }
+
+    private void RefreshHealth()
+    {
+        if (Health is SeriesHealth.Error)
+            return;
+
+        if (!BootstrapCompleted)
+        {
+            Health = SeriesHealth.Loading;
+            return;
+        }
+
+        if (_bars.Count == 0)
+        {
+            Health = SeriesHealth.Missing;
+            LastError = "no completed bars available after historical request";
+            return;
+        }
+
+        if (_bars.Count < _minimumBarsForHealthy)
+        {
+            Health = SeriesHealth.Loading;
+            LastError = $"insufficient completed bars ({_bars.Count}/{_minimumBarsForHealthy})";
+            return;
+        }
+
+        Health = SeriesHealth.Healthy;
+        if (LastError?.StartsWith("insufficient completed bars", StringComparison.Ordinal) == true)
+            LastError = null;
     }
 }
 

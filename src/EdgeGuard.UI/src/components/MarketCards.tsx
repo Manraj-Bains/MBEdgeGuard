@@ -5,6 +5,7 @@ interface MarketCardsProps {
   market: Snapshot['market'] | null;
   source: Source | null;
   beginnerMode: boolean;
+  context?: Snapshot['context'];
 }
 
 const DIRECTION: Record<string, { beginner: string; advanced: string }> = {
@@ -43,44 +44,77 @@ function label(
   return beginnerMode ? entry.beginner : entry.advanced;
 }
 
-export function MarketCards({ market, source, beginnerMode }: MarketCardsProps) {
-  const notCalculated = source === 'ninjatrader';
+function seriesState(context: Snapshot['context'] | undefined): 'loading' | 'ready' | 'failed' | 'unknown' {
+  const h = context?.seriesHealth;
+  if (!h) return 'unknown';
+  const primary = [h.m1, h.m5, h.m15];
+  if (primary.some((s) => (s ?? '').toLowerCase() === 'loading')) return 'loading';
+  if (context?.contextReady) return 'ready';
+  if (primary.every((s) => (s ?? '').toLowerCase() === 'healthy')) return 'ready';
+  if (primary.some((s) => ['missing', 'error'].includes((s ?? '').toLowerCase()))) return 'failed';
+  return 'unknown';
+}
+
+export function MarketCards({ market, source, beginnerMode, context }: MarketCardsProps) {
+  const state = source === 'ninjatrader' ? seriesState(context) : 'ready';
+
+  const directionValue =
+    state === 'loading'
+      ? 'Loading'
+      : state === 'failed'
+        ? `Not available${context?.contextReadyReason ? ` — ${context.contextReadyReason}` : ''}`
+        : market
+          ? label(DIRECTION, market.direction, beginnerMode)
+          : '—';
+
+  const activityValue =
+    state === 'loading'
+      ? 'Loading'
+      : context?.relativeVolumeUnavailableReason && state === 'ready'
+        ? 'Insufficient history'
+        : state === 'failed'
+          ? 'Not available'
+          : market
+            ? label(ACTIVITY, market.activity, beginnerMode)
+            : '—';
+
+  const speedValue =
+    state === 'loading'
+      ? 'Loading'
+      : state === 'failed'
+        ? 'Not available'
+        : market
+          ? label(SPEED, market.speed, beginnerMode)
+          : '—';
+
+  const conditionValue =
+    state === 'loading'
+      ? 'Loading'
+      : state === 'failed'
+        ? 'Not available'
+        : market
+          ? label(CONDITION, market.condition, beginnerMode)
+          : '—';
 
   const cards = [
     {
       label: 'Direction',
-      value: notCalculated
-        ? 'Not calculated yet'
-        : market
-          ? label(DIRECTION, market.direction, beginnerMode)
-          : '—',
+      value: directionValue,
       hint: 'Which way price appears to be leaning',
     },
     {
       label: 'Market activity',
-      value: notCalculated
-        ? 'Not calculated yet'
-        : market
-          ? label(ACTIVITY, market.activity, beginnerMode)
-          : '—',
+      value: activityValue,
       hint: 'How busy the market feels',
     },
     {
       label: 'Market speed',
-      value: notCalculated
-        ? 'Not calculated yet'
-        : market
-          ? label(SPEED, market.speed, beginnerMode)
-          : '—',
+      value: speedValue,
       hint: 'How quickly prices are changing',
     },
     {
       label: 'Market condition',
-      value: notCalculated
-        ? 'Not calculated yet'
-        : market
-          ? label(CONDITION, market.condition, beginnerMode)
-          : '—',
+      value: conditionValue,
       hint: 'Trending, ranging, or unclear',
     },
   ];

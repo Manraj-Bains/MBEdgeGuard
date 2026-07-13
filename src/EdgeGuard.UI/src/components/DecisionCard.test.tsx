@@ -126,11 +126,15 @@ describe('Source badge and NT market cards', () => {
     expect(screen.getByTestId('source-badge')).toHaveTextContent('DEMO DATA');
   });
 
-  it('shows not calculated yet for NinjaTrader beginner cards', () => {
-    render(
+  it('shows loading and failed states for NinjaTrader beginner cards', () => {
+    const { rerender } = render(
       <MarketCards
         source="ninjatrader"
         beginnerMode
+        context={{
+          seriesHealth: { m1: 'loading', m5: 'loading', m15: 'loading' },
+          contextReady: false,
+        }}
         market={{
           instrument: 'MNQ 09-26',
           last: 1,
@@ -144,7 +148,31 @@ describe('Source badge and NT market cards', () => {
         }}
       />,
     );
-    expect(screen.getAllByText('Not calculated yet').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByText('Loading').length).toBeGreaterThanOrEqual(4);
+
+    rerender(
+      <MarketCards
+        source="ninjatrader"
+        beginnerMode
+        context={{
+          seriesHealth: { m1: 'missing', m5: 'missing', m15: 'missing' },
+          contextReady: false,
+          contextReadyReason: 'm1=Missing',
+        }}
+        market={{
+          instrument: 'MNQ 09-26',
+          last: 1,
+          bid: 1,
+          ask: 1,
+          sessionVolume: null,
+          direction: 'unclear',
+          activity: 'normal',
+          speed: 'normal',
+          condition: 'unclear',
+        }}
+      />,
+    );
+    expect(screen.getAllByText(/Not available/).length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows read-only banner for NinjaTrader account card', () => {

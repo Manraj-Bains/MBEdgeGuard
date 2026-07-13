@@ -28,6 +28,8 @@ Compile order: Models → Analytics → MultiTimeframe → Bridge → ResearchSt
 
 Prefer **Sim101**. Never enable the research strategy on a live chart/account.
 
+If Live Coach shows Missing analytics while Level 1 quotes work, see `ninjatrader/BARSREQUEST_REPAIR.md`.
+
 ## Still locked by design
 
 - Live `SETUP ELIGIBLE` without imported + human-reviewed + explicitly activated research

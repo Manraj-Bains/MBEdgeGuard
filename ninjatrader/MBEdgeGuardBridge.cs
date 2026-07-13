@@ -304,6 +304,37 @@ namespace NinjaTrader.NinjaScript.AddOns
 			}
 		}
 
+		internal string GetMultiTimeframeStatusSummary()
+		{
+			lock (_stateGate)
+			{
+				if (_mtf == null)
+					return "MTF: (not started)";
+				try
+				{
+					EgMultiTimeframeSnapshot ctx = _mtf.GetSnapshotContext();
+					StringBuilder sb = new StringBuilder();
+					sb.AppendLine("MTF ready: " + ctx.ContextReady + " (" + (ctx.ContextReadyReason ?? "") + ")");
+					for (int i = 0; i < ctx.Series.Count; i++)
+					{
+						EgSeriesDiagnostics d = ctx.Series[i];
+						sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
+							"  {0}: {1} bars={2}/{3} err={4}",
+							d.SeriesKey,
+							d.Health,
+							d.BarsLoaded,
+							d.MinimumBarsRequired,
+							string.IsNullOrEmpty(d.ProcessingError) ? (d.CallbackErrorMessage ?? "-") : d.ProcessingError));
+					}
+					return sb.ToString().TrimEnd();
+				}
+				catch (Exception ex)
+				{
+					return "MTF: status failed — " + ex.Message;
+				}
+			}
+		}
+
 		private void TryStartSubscriptions(BridgeSettings settings)
 		{
 			Instrument instrument = Instrument.GetInstrument(settings.InstrumentFullName);
@@ -692,22 +723,71 @@ namespace NinjaTrader.NinjaScript.AddOns
 			{
 				next.ContextStatus = "loading";
 				next.ContextJson = null;
+				next.Direction = "unclear";
+				next.Activity = "normal";
+				next.Speed = "normal";
+				next.Condition = "unclear";
 				return;
 			}
 
 			EgMultiTimeframeSnapshot context = _mtf.GetSnapshotContext();
 			next.ContextJson = SnapshotState.ContextToJson(context);
-			bool healthy = context.M1Health == EgSeriesHealth.Healthy
-				&& context.M5Health == EgSeriesHealth.Healthy
-				&& context.M15Health == EgSeriesHealth.Healthy;
-			next.ContextStatus = healthy ? "active" : "loading";
-			if (healthy)
+
+			bool anyLoading = context.M1Health == EgSeriesHealth.Loading
+				|| context.M5Health == EgSeriesHealth.Loading
+				|| context.M15Health == EgSeriesHealth.Loading;
+			bool anyFailed = context.M1Health == EgSeriesHealth.Error || context.M1Health == EgSeriesHealth.Missing
+				|| context.M5Health == EgSeriesHealth.Error || context.M5Health == EgSeriesHealth.Missing
+				|| context.M15Health == EgSeriesHealth.Error || context.M15Health == EgSeriesHealth.Missing;
+
+			if (context.ContextReady)
 			{
-				next.Direction = context.Direction;
-				next.Activity = context.Activity;
-				next.Speed = context.Speed;
-				next.Condition = context.Condition;
+				next.ContextStatus = "active";
+				next.Direction = MapWireDirection(context.Direction);
+				next.Activity = MapWireActivity(context.Activity);
+				next.Speed = MapWireSpeed(context.Speed);
+				next.Condition = MapWireCondition(context.Condition);
 			}
+			else if (anyLoading && !anyFailed)
+			{
+				next.ContextStatus = "loading";
+				next.Direction = "unclear";
+				next.Activity = "normal";
+				next.Speed = "normal";
+				next.Condition = "unclear";
+			}
+			else
+			{
+				next.ContextStatus = "unavailable";
+				next.Direction = "unclear";
+				next.Activity = "normal";
+				next.Speed = "normal";
+				next.Condition = "unclear";
+			}
+		}
+
+		private static string MapWireDirection(string value)
+		{
+			if (value == "up" || value == "down") return value;
+			return "unclear";
+		}
+
+		private static string MapWireActivity(string value)
+		{
+			if (value == "quiet" || value == "very_active" || value == "normal") return value;
+			return "normal";
+		}
+
+		private static string MapWireSpeed(string value)
+		{
+			if (value == "slow" || value == "fast" || value == "normal") return value;
+			return "normal";
+		}
+
+		private static string MapWireCondition(string value)
+		{
+			if (value == "trending" || value == "ranging") return value;
+			return "unclear";
 		}
 
 		private static void ApplyNeutralDecision(SnapshotState next)
@@ -736,16 +816,41 @@ namespace NinjaTrader.NinjaScript.AddOns
 			{
 				next.DecisionState = "wait";
 				next.Headline = "DATA LOADING";
-				next.Explanation = "Historical multi-timeframe bars are loading for observational context.";
-				next.WhatToWaitFor = new List<string> { "Wait for 1m, 5m, and 15m historical series to become healthy." };
+				next.Explanation = "Historical market context is still being loaded from NinjaTrader.";
+				next.WhatToWaitFor = new List<string> { "Wait for primary 1m, 5m, and 15m historical series to become healthy." };
+				next.Blockers = new List<string>();
+				return;
+			}
+
+			if (string.Equals(next.ContextStatus, "unavailable", StringComparison.OrdinalIgnoreCase))
+			{
+				next.DecisionState = "blocked";
+				next.Headline = "ANALYTICS UNAVAILABLE";
+				next.Explanation = "Required market context could not be calculated.";
+				next.WhatToWaitFor = new List<string>
+				{
+					"Check NinjaTrader Output for BarsRequest errors",
+					"Confirm exact instrument names and historical data access",
+					"Use Refresh Status, then Stop and Start / Apply again"
+				};
+				next.Blockers = new List<string> { "Required primary multi-timeframe series are missing or in error." };
+				return;
+			}
+
+			if (string.Equals(next.ContextStatus, "active", StringComparison.OrdinalIgnoreCase))
+			{
+				next.DecisionState = "wait";
+				next.Headline = "CONTEXT ACTIVE";
+				next.Explanation = "Multi-timeframe market context is observational only; research and guidance remain locked.";
+				next.WhatToWaitFor = new List<string> { "Research validation and guidance remain locked; no trade decision is published." };
 				next.Blockers = new List<string>();
 				return;
 			}
 
 			next.DecisionState = "wait";
-			next.Headline = "CONTEXT ACTIVE";
-			next.Explanation = "Multi-timeframe market context is observational only; research and guidance remain locked.";
-			next.WhatToWaitFor = new List<string> { "Research validation and guidance remain locked; no trade decision is published." };
+			next.Headline = "DATA LOADING";
+			next.Explanation = "Historical market context is still being loaded from NinjaTrader.";
+			next.WhatToWaitFor = new List<string> { "Wait for multi-timeframe bootstrap." };
 			next.Blockers = new List<string>();
 			// Never publish ready from NinjaTrader.
 		}
@@ -1158,26 +1263,108 @@ namespace NinjaTrader.NinjaScript.AddOns
 		{
 			if (context == null)
 				return "null";
-			StringBuilder sb = new StringBuilder(512);
+			StringBuilder sb = new StringBuilder(1024);
 			sb.Append("{\"analyticsVersion\":\"").Append(Esc(EgAnalyticsVersions.AnalyticsVersion)).Append("\",");
 			sb.Append("\"strategyVersion\":\"").Append(Esc(EgAnalyticsVersions.StrategyVersion)).Append("\",");
+			sb.Append("\"contextReady\":").Append(context.ContextReady ? "true" : "false").Append(',');
+			sb.Append("\"contextReadyReason\":\"").Append(Esc(context.ContextReadyReason ?? string.Empty)).Append("\",");
 			sb.Append("\"seriesHealth\":{");
-			sb.Append("\"m1\":\"").Append(context.M1Health).Append("\",");
-			sb.Append("\"m5\":\"").Append(context.M5Health).Append("\",");
-			sb.Append("\"m15\":\"").Append(context.M15Health).Append("\",");
-			sb.Append("\"confM1\":\"").Append(context.ConfirmationM1Health).Append("\",");
-			sb.Append("\"confM5\":\"").Append(context.ConfirmationM5Health).Append("\"},");
+			sb.Append("\"m1\":\"").Append(HealthWire(context.M1Health)).Append("\",");
+			sb.Append("\"m5\":\"").Append(HealthWire(context.M5Health)).Append("\",");
+			sb.Append("\"m15\":\"").Append(HealthWire(context.M15Health)).Append("\",");
+			sb.Append("\"confM1\":\"").Append(HealthWire(context.ConfirmationM1Health)).Append("\",");
+			sb.Append("\"confM5\":\"").Append(HealthWire(context.ConfirmationM5Health)).Append("\"},");
 			AppendNullableNumber(sb, "vwap", context.Vwap);
 			AppendNullableNumber(sb, "atr1", context.Atr1);
 			AppendNullableNumber(sb, "atr5", context.Atr5);
 			AppendNullableNumber(sb, "atr15", context.Atr15);
 			AppendNullableNumber(sb, "trendEfficiency", context.TrendEfficiency);
+			AppendNullableNumber(sb, "relativeVolume", context.RelativeVolume);
+			if (context.VwapCrossings.HasValue)
+				sb.Append("\"vwapCrossings\":").Append(context.VwapCrossings.Value.ToString(CultureInfo.InvariantCulture)).Append(',');
+			else
+				sb.Append("\"vwapCrossings\":null,");
+			sb.Append("\"vwapUnavailableReason\":\"").Append(Esc(context.VwapUnavailableReason ?? string.Empty)).Append("\",");
+			sb.Append("\"atr1UnavailableReason\":\"").Append(Esc(context.Atr1UnavailableReason ?? string.Empty)).Append("\",");
+			sb.Append("\"atr5UnavailableReason\":\"").Append(Esc(context.Atr5UnavailableReason ?? string.Empty)).Append("\",");
+			sb.Append("\"atr15UnavailableReason\":\"").Append(Esc(context.Atr15UnavailableReason ?? string.Empty)).Append("\",");
+			sb.Append("\"trendEfficiencyUnavailableReason\":\"").Append(Esc(context.TrendEfficiencyUnavailableReason ?? string.Empty)).Append("\",");
+			sb.Append("\"relativeVolumeUnavailableReason\":\"").Append(Esc(context.RelativeVolumeUnavailableReason ?? string.Empty)).Append("\",");
+			sb.Append("\"vwapCrossingsUnavailableReason\":\"").Append(Esc(context.VwapCrossingsUnavailableReason ?? string.Empty)).Append("\",");
 			sb.Append("\"newsStatus\":\"unavailable\",");
 			sb.Append("\"candidateObserved\":false,");
 			sb.Append("\"validationStatus\":\"disabled\",");
 			AppendNullableString(sb, "confirmationInstrument", context.ConfirmationInstrument);
-			sb.Append("\"confirmationAgreement\":\"").Append(Esc(context.ConfirmationAgreement)).Append("\"}");
+			sb.Append("\"confirmationAgreement\":\"").Append(Esc(context.ConfirmationAgreement ?? "unavailable")).Append("\",");
+			sb.Append("\"confirmationUnavailableReason\":\"").Append(Esc(context.ConfirmationUnavailableReason ?? string.Empty)).Append("\",");
+			sb.Append("\"series\":");
+			sb.Append(SeriesDiagnosticsToJson(context.Series));
+			sb.Append(',');
+			sb.Append("\"diagnosticsErrors\":").Append(ToJsonStringArray(context.DiagnosticsErrors ?? new List<string>()));
+			sb.Append('}');
 			return sb.ToString();
+		}
+
+		private static string HealthWire(EgSeriesHealth health)
+		{
+			switch (health)
+			{
+				case EgSeriesHealth.NotConfigured: return "notConfigured";
+				case EgSeriesHealth.Loading: return "loading";
+				case EgSeriesHealth.Healthy: return "healthy";
+				case EgSeriesHealth.Stale: return "stale";
+				case EgSeriesHealth.Missing: return "missing";
+				case EgSeriesHealth.Error: return "error";
+				case EgSeriesHealth.Stopped: return "stopped";
+				default: return "missing";
+			}
+		}
+
+		private static string SeriesDiagnosticsToJson(List<EgSeriesDiagnostics> series)
+		{
+			if (series == null || series.Count == 0)
+				return "[]";
+			StringBuilder sb = new StringBuilder();
+			sb.Append('[');
+			for (int i = 0; i < series.Count; i++)
+			{
+				if (i > 0) sb.Append(',');
+				EgSeriesDiagnostics d = series[i];
+				sb.Append('{');
+				sb.Append("\"seriesKey\":\"").Append(Esc(d.SeriesKey)).Append("\",");
+				sb.Append("\"instrumentFullName\":\"").Append(Esc(d.InstrumentFullName)).Append("\",");
+				sb.Append("\"intervalType\":\"").Append(Esc(d.IntervalType)).Append("\",");
+				sb.Append("\"intervalValue\":").Append(d.IntervalValue.ToString(CultureInfo.InvariantCulture)).Append(',');
+				sb.Append("\"health\":\"").Append(Esc(d.Health)).Append("\",");
+				sb.Append("\"barsLoaded\":").Append(d.BarsLoaded.ToString(CultureInfo.InvariantCulture)).Append(',');
+				sb.Append("\"minimumBarsRequired\":").Append(d.MinimumBarsRequired.ToString(CultureInfo.InvariantCulture)).Append(',');
+				sb.Append("\"analyticsReady\":").Append(d.AnalyticsReady ? "true" : "false").Append(',');
+				AppendNullableDate(sb, "requestStartUtc", d.RequestStartUtc);
+				AppendNullableDate(sb, "requestCompletedUtc", d.RequestCompletedUtc);
+				AppendNullableDate(sb, "firstBarUtc", d.FirstBarUtc);
+				AppendNullableDate(sb, "latestCompletedBarUtc", d.LatestCompletedBarUtc);
+				AppendNullableDate(sb, "latestRealtimeUpdateUtc", d.LatestRealtimeUpdateUtc);
+				AppendNullableString(sb, "callbackErrorCode", d.CallbackErrorCode);
+				AppendNullableString(sb, "callbackErrorMessage", d.CallbackErrorMessage);
+				AppendNullableString(sb, "processingError", d.ProcessingError);
+				AppendNullableString(sb, "staleReason", d.StaleReason);
+				sb.Append("\"gapWarning\":");
+				if (string.IsNullOrEmpty(d.GapWarning)) sb.Append("null");
+				else sb.Append('"').Append(Esc(d.GapWarning)).Append('"');
+				sb.Append('}');
+			}
+			sb.Append(']');
+			return sb.ToString();
+		}
+
+		private static void AppendNullableDate(StringBuilder sb, string name, DateTime? value)
+		{
+			sb.Append('"').Append(name).Append("\":");
+			if (value.HasValue)
+				sb.Append('"').Append(value.Value.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append('"');
+			else
+				sb.Append("null");
+			sb.Append(',');
 		}
 
 		private static void AppendNullableNumber(StringBuilder sb, string name, double? value)
@@ -1446,8 +1633,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 			sb.AppendLine("Confirmation: " + (string.IsNullOrEmpty(settings.ConfirmationInstrumentFullName) ? "(not set)" : settings.ConfirmationInstrumentFullName));
 			sb.AppendLine("Account: " + accountDisplay);
 			sb.AppendLine("Provider: " + snap.Provider);
+			sb.AppendLine("Context: " + (string.IsNullOrEmpty(snap.ContextStatus) ? "n/a" : snap.ContextStatus));
+			sb.AppendLine("Decision: " + snap.Headline);
 			sb.AppendLine("Last market update: " + (snap.MarketDataTimeUtc.HasValue ? snap.MarketDataTimeUtc.Value.ToString("o") : "n/a"));
 			sb.AppendLine("Last price: " + (snap.Last.HasValue ? snap.Last.Value.ToString(CultureInfo.InvariantCulture) : "n/a"));
+			sb.AppendLine(BridgeRuntime.Instance.GetMultiTimeframeStatusSummary());
 			sb.AppendLine("Error: " + (string.IsNullOrEmpty(snap.LastError) ? "(none)" : snap.LastError));
 			_statusBlock.Text = sb.ToString();
 		}
