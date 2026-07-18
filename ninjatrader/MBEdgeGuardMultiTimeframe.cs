@@ -32,9 +32,20 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 		public DateTime? FirstBarUtc;
 		public DateTime? LatestBarUtc;
 		public DateTime? LatestCompletedBarUtc;
+		public double? LatestCompletedOpen;
+		public double? LatestCompletedHigh;
+		public double? LatestCompletedLow;
+		public double? LatestCompletedClose;
 		public DateTime? CurrentFormingStartUtc;
 		public DateTime? CurrentFormingEndUtc;
 		public DateTime? LatestRealtimeUpdateUtc;
+		public DateTime? LastBarsUpdateEventUtc;
+		public long BarsUpdateEventCount;
+		public bool UpdateHandlerAttached;
+		public bool RequestDisposed;
+		public bool RequestAlive;
+		public int StaleThresholdMinutes;
+		public double? SeriesAgeMinutes;
 		public DateTime? EffectiveMarketTimeUtc;
 		public string CallbackErrorCode;
 		public string CallbackErrorMessage;
@@ -79,6 +90,21 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 		public string TrendEfficiencyUnavailableReason;
 		public string RelativeVolumeUnavailableReason;
 		public string VwapCrossingsUnavailableReason;
+		public double? RangeHigh5m;
+		public double? RangeLow5m;
+		public double? SwingHigh5m;
+		public double? SwingLow5m;
+		public double? LatestCompleted1mClose;
+		public double? LatestCompleted1mHigh;
+		public double? LatestCompleted1mLow;
+		public DateTime? LatestCompleted1mEndUtc;
+		/// <summary>Completed confirmation (MES) 1m bar — same CloseTime semantics as primary.</summary>
+		public double? LatestCompletedConfirmation1mOpen;
+		public double? LatestCompletedConfirmation1mHigh;
+		public double? LatestCompletedConfirmation1mLow;
+		public double? LatestCompletedConfirmation1mClose;
+		public DateTime? LatestCompletedConfirmation1mEndUtc;
+		public double? PointValue;
 		public List<EgSeriesDiagnostics> Series = new List<EgSeriesDiagnostics>();
 		public List<string> DiagnosticsErrors = new List<string>();
 	}
@@ -195,7 +221,10 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			try
 			{
 				if (series.Request != null)
+				{
 					series.Request.Dispose();
+					series.RequestDisposed = true;
+				}
 			}
 			catch
 			{
@@ -214,15 +243,15 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			series.Minutes = minutes;
 			series.Instrument = instrument;
 			series.RequestStartUtc = DateTime.UtcNow;
+			series.StaleThresholdMinutes = Math.Max(3, minutes * 2 + 1);
 			try
 			{
-				// Keep BarsRequest in the long-lived SeriesRequest field (not a temp local).
-				BarsPeriod period = new BarsPeriod { BarsPeriodType = BarsPeriodType.Minute, Value = minutes };
-				series.Request = new BarsRequest(
-					instrument,
-					DateTime.Now.AddDays(-LookbackDays),
-					DateTime.Now);
-				series.Request.BarsPeriod = period;
+				// Prefer barsBack: fromLocal/toLocal are truncated to local midnight and are a
+				// common cause of incomplete current-day / realtime subscription issues.
+				int barsPerDay = Math.Max(1, (24 * 60) / minutes);
+				int barsBack = Math.Max(minBars * 3, LookbackDays * barsPerDay);
+				series.Request = new BarsRequest(instrument, barsBack);
+				series.Request.BarsPeriod = new BarsPeriod { BarsPeriodType = BarsPeriodType.Minute, Value = minutes };
 				try
 				{
 					TradingHours hours = TradingHours.Get("Default 24 x 7");
@@ -233,8 +262,11 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				{
 					series.TradingHoursWarning = "TradingHours.Get failed: " + thEx.Message;
 				}
+
+				// MUST attach Update before Request() for realtime (NT AddOn docs).
 				series.Request.Update += OnBarsUpdate;
 				series.UpdateHandlerAttached = true;
+				series.RequestDisposed = false;
 			}
 			catch (Exception ex)
 			{
@@ -309,26 +341,27 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 
 		private void OnBarsUpdate(object sender, BarsUpdateEventArgs e)
 		{
-			if (!_started || sender == null || e == null)
+			if (!_started || e == null)
 				return;
 
 			SeriesRequest series = null;
 			lock (_gate)
 			{
-				for (int i = 0; i < _requests.Count; i++)
-				{
-					if (object.ReferenceEquals(_requests[i].Request, sender))
-					{
-						series = _requests[i];
-						break;
-					}
-				}
+				series = FindSeriesForUpdate(sender, e);
 				if (series == null)
+				{
+					LogOnce("?", "update", "UnmatchedSender",
+						"BarsRequest Update sender did not match any SeriesRequest (sender="
+						+ (sender == null ? "null" : sender.GetType().FullName) + ")");
 					return;
+				}
+
 				try
 				{
-					series.Buffer.NoteRealtimeUpdate(DateTime.UtcNow);
-					CopyCompletedBars(series, false);
+					series.BarsUpdateEventCount++;
+					series.LastBarsUpdateEventUtc = DateTime.UtcNow;
+					series.Buffer.NoteRealtimeUpdate(series.LastBarsUpdateEventUtc.Value);
+					CopyBarsFromUpdate(series, e);
 				}
 				catch (Exception ex)
 				{
@@ -337,6 +370,92 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				}
 			}
 			QueueContextUpdate();
+		}
+
+		/// <summary>
+		/// NT may raise Update with sender = BarsRequest, Bars, or BarsSeries.
+		/// Matching only BarsRequest silently dropped realtime events after bootstrap.
+		/// </summary>
+		private SeriesRequest FindSeriesForUpdate(object sender, BarsUpdateEventArgs e)
+		{
+			for (int i = 0; i < _requests.Count; i++)
+			{
+				SeriesRequest s = _requests[i];
+				if (s == null || s.Request == null)
+					continue;
+				if (object.ReferenceEquals(s.Request, sender))
+					return s;
+				if (s.Request.Bars != null)
+				{
+					if (object.ReferenceEquals(s.Request.Bars, sender))
+						return s;
+					if (e != null && e.BarsSeries != null && object.ReferenceEquals(s.Request.Bars, e.BarsSeries))
+						return s;
+				}
+			}
+
+			if (e != null && e.BarsSeries != null)
+			{
+				for (int i = 0; i < _requests.Count; i++)
+				{
+					SeriesRequest s = _requests[i];
+					if (s == null || s.Request == null || s.Request.Bars == null)
+						continue;
+					try
+					{
+						if (s.Request.Bars.Instrument != null
+							&& e.BarsSeries.Instrument != null
+							&& object.ReferenceEquals(s.Request.Bars.Instrument, e.BarsSeries.Instrument)
+							&& s.Request.Bars.BarsPeriod != null
+							&& e.BarsSeries.BarsPeriod != null
+							&& s.Request.Bars.BarsPeriod.BarsPeriodType == e.BarsSeries.BarsPeriod.BarsPeriodType
+							&& s.Request.Bars.BarsPeriod.Value == e.BarsSeries.BarsPeriod.Value)
+							return s;
+					}
+					catch
+					{
+					}
+				}
+			}
+			return null;
+		}
+
+		private void CopyBarsFromUpdate(SeriesRequest series, BarsUpdateEventArgs e)
+		{
+			if (series == null || series.Request == null || series.Request.Bars == null || series.Buffer == null)
+				return;
+
+			DateTime effectiveMarket = ResolveEffectiveMarketTime();
+			int count = series.Request.Bars.Count;
+			if (count <= 0)
+				return;
+
+			int minIdx = 0;
+			int maxIdx = count - 1;
+			try
+			{
+				if (e != null)
+				{
+					minIdx = Math.Max(0, e.MinIndex);
+					maxIdx = Math.Min(count - 1, e.MaxIndex);
+				}
+			}
+			catch
+			{
+				minIdx = Math.Max(0, series.NextIndex);
+				maxIdx = count - 1;
+			}
+
+			int from = Math.Min(Math.Min(series.NextIndex, minIdx), count - 1);
+			if (from < 0)
+				from = 0;
+			int to = Math.Max(maxIdx, count - 1);
+
+			for (int i = from; i <= to; i++)
+				IngestBarAtIndex(series, i, effectiveMarket);
+
+			series.Buffer.TryFinalizeForming(effectiveMarket);
+			series.NextIndex = Math.Max(0, count - 1);
 		}
 
 		private void CopyCompletedBars(SeriesRequest series, bool fromHistorical)
@@ -359,8 +478,6 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				series.NextIndex = 0;
 			}
 
-			// Re-process from NextIndex through the last bar. Always include the last bar so
-			// forming OHLC updates and time-based completion are applied (Count-1 alone is unsafe).
 			int from = series.NextIndex;
 			if (from > count)
 				from = 0;
@@ -368,23 +485,24 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				from = count - 1;
 
 			for (int i = from; i < count; i++)
-			{
-				EgOhlcvBar bar = new EgOhlcvBar();
-				DateTime sourceTime = series.Request.Bars.GetTime(i);
-				// CloseTime convention: GetTime is bar END (chart label).
-				EgBarIntervalSemantics.IntervalFromCloseTime(sourceTime, series.Minutes, out bar.StartUtc, out bar.EndUtc);
-				bar.Open = series.Request.Bars.GetOpen(i);
-				bar.High = series.Request.Bars.GetHigh(i);
-				bar.Low = series.Request.Bars.GetLow(i);
-				bar.Close = series.Request.Bars.GetClose(i);
-				bar.Volume = (long)series.Request.Bars.GetVolume(i);
-				series.Buffer.Ingest(bar, effectiveMarket);
-			}
+				IngestBarAtIndex(series, i, effectiveMarket);
 
 			series.Buffer.TryFinalizeForming(effectiveMarket);
-			// Leave the last index eligible for re-sync on the next update (forming OHLC).
 			series.NextIndex = Math.Max(0, count - 1);
-			series.Buffer.NoteRealtimeUpdate(effectiveMarket);
+			// Historical bootstrap must NOT pretend a BarsRequest Update occurred.
+		}
+
+		private static void IngestBarAtIndex(SeriesRequest series, int i, DateTime effectiveMarket)
+		{
+			EgOhlcvBar bar = new EgOhlcvBar();
+			DateTime sourceTime = series.Request.Bars.GetTime(i);
+			EgBarIntervalSemantics.IntervalFromCloseTime(sourceTime, series.Minutes, out bar.StartUtc, out bar.EndUtc);
+			bar.Open = series.Request.Bars.GetOpen(i);
+			bar.High = series.Request.Bars.GetHigh(i);
+			bar.Low = series.Request.Bars.GetLow(i);
+			bar.Close = series.Request.Bars.GetClose(i);
+			bar.Volume = (long)series.Request.Bars.GetVolume(i);
+			series.Buffer.Ingest(bar, effectiveMarket);
 		}
 
 		private DateTime ResolveEffectiveMarketTime()
@@ -428,6 +546,23 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				result.AnalyticsCalculatedAtUtc = DateTime.UtcNow;
 				result.BarsTimestampConvention = EgAnalyticsVersions.BarsTimestampConvention;
 				result.AnalyticsVersion = EgAnalyticsVersions.AnalyticsVersion;
+
+				// Catch up completed bars when BarsUpdate events stall but NT Bars.Count advanced
+				// (or only MES kept updating). Prevents MNQ LatestCompleted lagging MES by many minutes
+				// while LastBarsUpdateEventUtc still looks fresh.
+				CatchUpLaggingSeries(result.EffectiveMarketTimeUtc.Value);
+
+				// Finalize ALL series against shared effective market time so MES minutes close
+				// even when confirmation BarsRequest has not fired (sparse / flat MES ticks).
+				// Does not fabricate OHLCV — only promotes an existing forming bar past EndUtc.
+				FinalizeAllForming(result.EffectiveMarketTimeUtc.Value);
+
+				EvaluateSeriesFreshness(m1, result.EffectiveMarketTimeUtc.Value);
+				EvaluateSeriesFreshness(m5, result.EffectiveMarketTimeUtc.Value);
+				EvaluateSeriesFreshness(m15, result.EffectiveMarketTimeUtc.Value);
+				EvaluateSeriesFreshness(confM1, result.EffectiveMarketTimeUtc.Value);
+				EvaluateSeriesFreshness(confM5, result.EffectiveMarketTimeUtc.Value);
+
 				result.M1Health = HealthOf(m1);
 				result.M5Health = HealthOf(m5);
 				result.M15Health = HealthOf(m15);
@@ -485,9 +620,43 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 					result.Atr5 = MBEdgeGuardAnalytics.WilderAtr(m5.Buffer.Bars, 14);
 					if (!result.Atr5.HasValue)
 						result.Atr5UnavailableReason = "need at least 14 completed 5m bars";
+					EgRangeMetrics range = MBEdgeGuardAnalytics.RangeMetrics(m5.Buffer.Bars, 20);
+					result.RangeHigh5m = range.High;
+					result.RangeLow5m = range.Low;
+					EgImportantLevels levels = MBEdgeGuardAnalytics.ImportantLevels(m5.Buffer.Bars, result.Vwap, 20);
+					result.SwingHigh5m = levels.RangeHigh;
+					result.SwingLow5m = levels.RangeLow;
 				}
 				else
 					result.Atr5UnavailableReason = "primary 5m series not healthy (" + result.M5Health + ")";
+
+				// Always publish last completed MNQ OHLC when the buffer has bars — even if Health
+				// is Stale/Loading. Stripping OHLC on Stale caused Host NO_MNQ_BAR while L1 stayed live.
+				// Analytics above stay gated on m1Ok; ContextReady stays false when unhealthy.
+				if (m1 != null && m1.Buffer != null && m1.Buffer.Bars != null && m1.Buffer.Bars.Count > 0)
+				{
+					EgOhlcvBar lastCompleted = m1.Buffer.Bars[m1.Buffer.Bars.Count - 1];
+					result.LatestCompleted1mClose = lastCompleted.Close;
+					result.LatestCompleted1mHigh = lastCompleted.High;
+					result.LatestCompleted1mLow = lastCompleted.Low;
+					result.LatestCompleted1mEndUtc = lastCompleted.EndUtc;
+				}
+
+				if (confM1 != null && confM1.Buffer != null && confM1.Buffer.Bars != null && confM1.Buffer.Bars.Count > 0)
+				{
+					EgOhlcvBar confLast = confM1.Buffer.Bars[confM1.Buffer.Bars.Count - 1];
+					result.LatestCompletedConfirmation1mOpen = confLast.Open;
+					result.LatestCompletedConfirmation1mHigh = confLast.High;
+					result.LatestCompletedConfirmation1mLow = confLast.Low;
+					result.LatestCompletedConfirmation1mClose = confLast.Close;
+					result.LatestCompletedConfirmation1mEndUtc = confLast.EndUtc;
+				}
+
+				if (_primary != null && _primary.MasterInstrument != null)
+				{
+					try { result.PointValue = _primary.MasterInstrument.PointValue; }
+					catch { }
+				}
 
 				if (m15Ok)
 				{
@@ -536,15 +705,122 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 				bool atrOk = result.Atr1.HasValue && result.Atr5.HasValue && result.Atr15.HasValue;
 				bool directionOk = result.Direction == "up" || result.Direction == "down" || result.Direction == "unclear" || result.Direction == "flat";
 				bool conditionOk = result.Condition != "unavailable";
+				bool anyStale = result.M1Health == EgSeriesHealth.Stale
+					|| result.M5Health == EgSeriesHealth.Stale
+					|| result.M15Health == EgSeriesHealth.Stale;
 				result.ContextReady = m1Ok && m5Ok && m15Ok && atrOk && directionOk && conditionOk
-					&& result.Direction != "unavailable";
+					&& result.Direction != "unavailable" && !anyStale;
 				if (result.ContextReady)
 					result.ContextReadyReason = "primary 1m/5m/15m healthy with ATR and direction/condition";
+				else if (anyStale)
+					result.ContextReadyReason = "primary series stale — BarsRequest Updates stopped or delayed";
 				else
 					result.ContextReadyReason = BuildNotReadyReason(result);
 
 				return result;
 			}
+		}
+
+		/// <summary>
+		/// When LatestCompleted lags effective market by more than one period, re-copy from NT Bars
+		/// so both MNQ and MES use equivalent completed-bar timestamps (CloseTime convention).
+		/// </summary>
+		private void CatchUpLaggingSeries(DateTime effectiveMarket)
+		{
+			for (int i = 0; i < _requests.Count; i++)
+			{
+				SeriesRequest s = _requests[i];
+				if (s == null || s.Buffer == null || s.Request == null || s.Request.Bars == null)
+					continue;
+				if (!s.Buffer.BootstrapCompleted)
+					continue;
+				if (!s.Buffer.LatestCompletedBarUtc.HasValue)
+				{
+					try { CopyCompletedBars(s, false); }
+					catch { }
+					continue;
+				}
+
+				DateTime latest = EgBarIntervalSemantics.NormalizeToUtc(s.Buffer.LatestCompletedBarUtc.Value);
+				TimeSpan lag = effectiveMarket - latest;
+				int minutes = s.Minutes < 1 ? 1 : s.Minutes;
+				if (lag <= TimeSpan.FromMinutes(minutes + 1))
+					continue;
+
+				try
+				{
+					// Force rescan from an earlier index so missed minutes are ingested.
+					// Widen lookback after long stalls (CME halt / BarsUpdate gap).
+					int count = s.Request.Bars.Count;
+					if (count <= 0)
+						continue;
+					int baseLookback = Math.Max(5, (int)lag.TotalMinutes + 3);
+					if (lag.TotalMinutes > 5)
+						baseLookback = Math.Max(baseLookback, (int)lag.TotalMinutes + 30);
+					int lookback = Math.Min(count, baseLookback);
+					s.NextIndex = Math.Max(0, count - lookback);
+					CopyCompletedBars(s, false);
+
+					// Second pass if still lagging primary 1m cursor after catch-up.
+					if (s.Minutes == 1
+						&& s.Buffer.LatestCompletedBarUtc.HasValue)
+					{
+						DateTime after = EgBarIntervalSemantics.NormalizeToUtc(s.Buffer.LatestCompletedBarUtc.Value);
+						TimeSpan stillLag = effectiveMarket - after;
+						if (stillLag > TimeSpan.FromMinutes(minutes * 2 + 1))
+						{
+							int retryLookback = Math.Min(count, Math.Max(lookback, (int)stillLag.TotalMinutes + 60));
+							s.NextIndex = Math.Max(0, count - retryLookback);
+							CopyCompletedBars(s, false);
+							if (s.Buffer.LatestCompletedBarUtc.HasValue)
+							{
+								DateTime after2 = EgBarIntervalSemantics.NormalizeToUtc(s.Buffer.LatestCompletedBarUtc.Value);
+								if (effectiveMarket - after2 > TimeSpan.FromMinutes(minutes * 2 + 1))
+								{
+									string msg = string.Format(
+										System.Globalization.CultureInfo.InvariantCulture,
+										"MNQ_CATCHUP_INCOMPLETE LatestCompleted={0:o} lags market by {1:F1}m",
+										after2, (effectiveMarket - after2).TotalMinutes);
+									if (s.Buffer.LastError == null
+										|| s.Buffer.LastError.IndexOf("MNQ_CATCHUP_INCOMPLETE", StringComparison.Ordinal) < 0)
+										s.Buffer.LastError = msg;
+								}
+							}
+						}
+					}
+				}
+				catch
+				{
+				}
+			}
+		}
+
+		private void FinalizeAllForming(DateTime effectiveMarket)
+		{
+			for (int i = 0; i < _requests.Count; i++)
+			{
+				SeriesRequest s = _requests[i];
+				if (s == null || s.Buffer == null)
+					continue;
+				try
+				{
+					s.Buffer.TryFinalizeForming(effectiveMarket);
+				}
+				catch
+				{
+				}
+			}
+		}
+
+		private void EvaluateSeriesFreshness(SeriesRequest series, DateTime effectiveMarket)
+		{
+			if (series == null || series.Buffer == null)
+				return;
+			series.Buffer.EvaluateFreshness(
+				effectiveMarket,
+				series.LastBarsUpdateEventUtc,
+				series.RequestCompletedUtc,
+				series.Minutes);
 		}
 
 		private static string BuildNotReadyReason(EgMultiTimeframeSnapshot result)
@@ -591,11 +867,40 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			d.MinimumBarsRequired = series.Buffer != null ? series.Buffer.MinimumBarsRequired : 20;
 			d.FirstBarUtc = series.Buffer != null ? series.Buffer.FirstBarUtc : null;
 			d.LatestCompletedBarUtc = series.Buffer != null ? series.Buffer.LatestCompletedBarUtc : null;
+			if (series.Buffer != null && series.Buffer.Bars != null && series.Buffer.Bars.Count > 0)
+			{
+				EgOhlcvBar last = series.Buffer.Bars[series.Buffer.Bars.Count - 1];
+				d.LatestCompletedOpen = last.Open;
+				d.LatestCompletedHigh = last.High;
+				d.LatestCompletedLow = last.Low;
+				d.LatestCompletedClose = last.Close;
+				if (!d.LatestCompletedBarUtc.HasValue)
+					d.LatestCompletedBarUtc = last.EndUtc;
+			}
 			d.CurrentFormingStartUtc = series.Buffer != null ? series.Buffer.CurrentFormingStartUtc : null;
 			d.CurrentFormingEndUtc = series.Buffer != null ? series.Buffer.CurrentFormingEndUtc : null;
 			d.LatestBarUtc = d.LatestCompletedBarUtc;
 			d.LatestRealtimeUpdateUtc = series.Buffer != null ? series.Buffer.LatestRealtimeUpdateUtc : null;
+			d.LastBarsUpdateEventUtc = series.LastBarsUpdateEventUtc;
+			d.BarsUpdateEventCount = series.BarsUpdateEventCount;
+			d.UpdateHandlerAttached = series.UpdateHandlerAttached;
+			d.RequestDisposed = series.RequestDisposed;
+			d.RequestAlive = series.Request != null && !series.RequestDisposed;
+			d.StaleThresholdMinutes = series.StaleThresholdMinutes > 0
+				? series.StaleThresholdMinutes
+				: Math.Max(3, series.Minutes * 2 + 1);
 			d.EffectiveMarketTimeUtc = series.Buffer != null ? series.Buffer.EffectiveMarketTimeUtc : null;
+			if (d.EffectiveMarketTimeUtc == null)
+				d.EffectiveMarketTimeUtc = ResolveEffectiveMarketTime();
+			DateTime? anchor = series.LastBarsUpdateEventUtc ?? series.RequestCompletedUtc;
+			if (anchor.HasValue && d.EffectiveMarketTimeUtc.HasValue)
+			{
+				double age = (d.EffectiveMarketTimeUtc.Value - EgBarIntervalSemantics.NormalizeToUtc(anchor.Value)).TotalMinutes;
+				// Never display negative freshness: market clock/skew can run behind wall-clock Update stamps.
+				if (age < 0)
+					age = 0;
+				d.SeriesAgeMinutes = age;
+			}
 			d.BarsTimestampConvention = EgAnalyticsVersions.BarsTimestampConvention;
 			d.CallbackErrorCode = series.LastCallbackErrorCode;
 			d.CallbackErrorMessage = series.LastCallbackErrorMessage;
@@ -679,8 +984,12 @@ namespace NinjaTrader.NinjaScript.AddOns.MBEdgeGuard
 			public BarsRequest Request;
 			public EgBarSeriesBuffer Buffer;
 			public bool UpdateHandlerAttached;
+			public bool RequestDisposed;
 			public DateTime? RequestStartUtc;
 			public DateTime? RequestCompletedUtc;
+			public DateTime? LastBarsUpdateEventUtc;
+			public long BarsUpdateEventCount;
+			public int StaleThresholdMinutes;
 			public string LastCallbackErrorCode;
 			public string LastCallbackErrorMessage;
 			public string TradingHoursWarning;

@@ -1,5 +1,6 @@
-// MB EdgeGuard Bridge — NinjaTrader 8 read-only AddOn (Checkpoint 2)
-// Observational only. Must never place, cancel, modify, or flatten orders.
+// MB EdgeGuard Bridge — NinjaTrader 8 AddOn
+// Market observation plus Simulator-provider + allowlist-guarded SIM order routing only.
+// Live/Playback/broker demo accounts are rejected before any order API call.
 // Compatible with NinjaTrader's .NET Framework 4.8 NinjaScript environment.
 // Manual compile inside NinjaTrader is required; this file is not compiled by the EdgeGuard solution.
 
@@ -35,7 +36,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 		{
 			if (State == State.SetDefaults)
 			{
-				Description = @"MB EdgeGuard read-only named-pipe bridge for market and account observation.";
+				Description = @"MB EdgeGuard named-pipe bridge for market observation and Simulator-allowlist SIM execution.";
 				Name = "MBEdgeGuardBridge";
 			}
 			else if (State == State.Active)
@@ -134,6 +135,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 		private Instrument _instrument;
 		private Account _account;
 		private bool _marketSubscribed;
+		private bool _depthSubscribed;
+		private string _depthCapability = "NOT_OBSERVED";
+		private string _depthError = null;
 		private bool _accountSubscribed;
 		private bool _connectionSubscribed;
 		private bool _running;
@@ -148,6 +152,14 @@ namespace NinjaTrader.NinjaScript.AddOns
 		private string _connectionProvider = "NinjaTrader";
 		private bool _ntConnected = true;
 		private MultiTimeframeController _mtf;
+		private EgOutboundPump _outbound;
+		private EgExecutionEngine _execution;
+		private int _subscriptionGeneration;
+		private int _activeSubscriptionCount;
+		private bool _duplicateSubscriptionWarning;
+		private DateTime _lastContextRefreshUtc = DateTime.MinValue;
+		private DateTime _lastHealthPublishUtc = DateTime.MinValue;
+		private int _contextRefreshQueued;
 
 		public static BridgeRuntime Instance
 		{
@@ -183,6 +195,10 @@ namespace NinjaTrader.NinjaScript.AddOns
 					return;
 
 				_cts = new CancellationTokenSource();
+				_outbound = new EgOutboundPump();
+				_outbound.Start();
+				_execution = new EgExecutionEngine();
+				_execution.Bind(null, null, _outbound, NextSequence);
 				_pipeTask = Task.Factory.StartNew(() => RunPipeLoop(_cts.Token), _cts.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
 				if (!_connectionSubscribed)
@@ -201,6 +217,13 @@ namespace NinjaTrader.NinjaScript.AddOns
 			lock (Sync)
 			{
 				StopSubscriptionsInternal();
+
+				if (_outbound != null)
+				{
+					try { _outbound.Dispose(); } catch { }
+					_outbound = null;
+				}
+				_execution = null;
 
 				if (_connectionSubscribed)
 				{
@@ -319,12 +342,17 @@ namespace NinjaTrader.NinjaScript.AddOns
 					{
 						EgSeriesDiagnostics d = ctx.Series[i];
 						sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
-							"  {0}: {1} bars={2}/{3} err={4}",
+							"  {0}: {1} bars={2}/{3} updates={4} lastUpdate={5} ageMin={6} err={7}",
 							d.SeriesKey,
 							d.Health,
 							d.BarsLoaded,
 							d.MinimumBarsRequired,
-							string.IsNullOrEmpty(d.ProcessingError) ? (d.CallbackErrorMessage ?? "-") : d.ProcessingError));
+							d.BarsUpdateEventCount,
+							d.LastBarsUpdateEventUtc.HasValue ? d.LastBarsUpdateEventUtc.Value.ToUniversalTime().ToString("HH:mm:ss") : "none",
+							d.SeriesAgeMinutes.HasValue ? d.SeriesAgeMinutes.Value.ToString("F1", CultureInfo.InvariantCulture) : "-",
+							string.IsNullOrEmpty(d.StaleReason)
+								? (string.IsNullOrEmpty(d.ProcessingError) ? (d.CallbackErrorMessage ?? "-") : d.ProcessingError)
+								: d.StaleReason));
 					}
 					return sb.ToString().TrimEnd();
 				}
@@ -350,14 +378,24 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 			_instrument = instrument;
 			_account = account;
+			_subscriptionGeneration++;
+			int generation = _subscriptionGeneration;
+
+			if (_marketSubscribed || _accountSubscribed)
+				_duplicateSubscriptionWarning = true;
 
 			instrument.Dispatcher.InvokeAsync(() =>
 			{
+				if (generation != _subscriptionGeneration)
+					return;
 				if (!_marketSubscribed)
 				{
 					instrument.MarketData.Update += OnMarketDataUpdate;
 					_marketSubscribed = true;
+					_activeSubscriptionCount++;
 				}
+				TrySubscribeMarketDepth(instrument);
+				UpdatePumpSubscriptionMetrics();
 			});
 
 			account.AccountItemUpdate += OnAccountItemUpdate;
@@ -365,6 +403,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 			account.OrderUpdate += OnOrderUpdate;
 			account.ExecutionUpdate += OnExecutionUpdate;
 			_accountSubscribed = true;
+			_activeSubscriptionCount += 4;
 			_running = true;
 			Instrument confirmation = string.IsNullOrWhiteSpace(settings.ConfirmationInstrumentFullName)
 				? null
@@ -373,12 +412,28 @@ namespace NinjaTrader.NinjaScript.AddOns
 			_mtf.ContextUpdated += OnMultiTimeframeContextUpdated;
 			_mtf.Start(instrument, confirmation, settings.HistoricalLookbackDays);
 
+			if (_execution == null)
+				_execution = new EgExecutionEngine();
+			if (_outbound == null)
+			{
+				_outbound = new EgOutboundPump();
+				_outbound.Start();
+			}
+			_execution.Bind(account, instrument, _outbound, NextSequence);
+			UpdatePumpSubscriptionMetrics();
+
 			RefreshSnapshotFromCurrentState("LIVE DATA CONNECTED",
 				"Real NinjaTrader data is flowing. Multi-timeframe context is loading.");
+			// Kick MTF catch-up immediately so Host does not sit on ContextJson=null / NO_MNQ_BAR
+			// while waiting for the first BarsUpdate after Start.
+			ScheduleContextRefresh();
+			if (_execution != null)
+				_execution.PublishAccountSnapshot();
 		}
 
 		private void StopSubscriptionsInternal()
 		{
+			_subscriptionGeneration++;
 			if (_mtf != null)
 			{
 				try { _mtf.ContextUpdated -= OnMultiTimeframeContextUpdated; } catch { }
@@ -395,6 +450,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 					instrument.Dispatcher.InvokeAsync(() =>
 					{
 						instrument.MarketData.Update -= OnMarketDataUpdate;
+						if (_depthSubscribed)
+						{
+							try { instrument.MarketDepth.Update -= OnMarketDepthUpdate; } catch { }
+							_depthSubscribed = false;
+						}
 					});
 				}
 				catch
@@ -421,9 +481,46 @@ namespace NinjaTrader.NinjaScript.AddOns
 			_instrument = null;
 			_account = null;
 			_workingOrderCount = 0;
+			_activeSubscriptionCount = 0;
+			_duplicateSubscriptionWarning = false;
+			UpdatePumpSubscriptionMetrics();
+			if (_execution != null)
+				_execution.Bind(null, null, _outbound, NextSequence);
 		}
 
-		private void OnMultiTimeframeContextUpdated(object sender, EventArgs e)
+		private long NextSequence()
+		{
+			lock (_stateGate)
+			{
+				_sequence++;
+				return _sequence;
+			}
+		}
+
+		private void UpdatePumpSubscriptionMetrics()
+		{
+			if (_outbound != null)
+				_outbound.SetSubscriptionCounts(_activeSubscriptionCount, _duplicateSubscriptionWarning);
+		}
+
+		private void ScheduleContextRefresh()
+		{
+			if (Interlocked.CompareExchange(ref _contextRefreshQueued, 1, 0) != 0)
+				return;
+			ThreadPool.QueueUserWorkItem(_ =>
+			{
+				try
+				{
+					RefreshContextOffCallback();
+				}
+				finally
+				{
+					Interlocked.Exchange(ref _contextRefreshQueued, 0);
+				}
+			});
+		}
+
+		private void RefreshContextOffCallback()
 		{
 			lock (_stateGate)
 			{
@@ -433,6 +530,64 @@ namespace NinjaTrader.NinjaScript.AddOns
 				ApplyMultiTimeframeContext(next);
 				ApplyNeutralDecision(next);
 				_latest = next;
+				_lastContextRefreshUtc = DateTime.UtcNow;
+			}
+			// ServeClient owns the configured publish cadence. Updating context here
+			// must not turn every BarsUpdate callback into an outbound snapshot.
+		}
+
+		private void PublishReplaceableSnapshot(bool fullResync)
+		{
+			EgOutboundPump pump = _outbound;
+			if (pump == null)
+				return;
+
+			SnapshotState snap;
+			lock (_stateGate)
+			{
+				snap = _latest.Clone();
+				snap.DashboardConnected = _dashboardConnected;
+				_sequence++;
+				snap.Sequence = _sequence;
+				snap.SentAtUtc = DateTime.UtcNow;
+				_lastPublishUtc = snap.SentAtUtc;
+			}
+
+			string json = snap.ToJson();
+			string key = fullResync ? "snapshot-full" : "snapshot";
+			pump.EnqueueReplaceable(key, "snapshot", json);
+		}
+
+		private void OnMultiTimeframeContextUpdated(object sender, EventArgs e)
+		{
+			// Coalesce analytics off the BarsUpdate callback — never on L1 ticks.
+			ScheduleContextRefresh();
+
+			try
+			{
+				EgOutboundPump pump = _outbound;
+				MultiTimeframeController mtf;
+				lock (_stateGate) mtf = _mtf;
+				if (pump == null || mtf == null)
+					return;
+
+				EgMultiTimeframeSnapshot ctx = mtf.GetSnapshotContext();
+				if (ctx == null || !ctx.LatestCompleted1mEndUtc.HasValue)
+					return;
+
+				string json = string.Format(CultureInfo.InvariantCulture,
+					"{{\"schemaVersion\":1,\"type\":\"completedBar\",\"source\":\"ninjatrader\",\"sequence\":{0},\"sentAtUtc\":\"{1}\"," +
+					"\"endUtc\":\"{2}\",\"high\":{3},\"low\":{4},\"close\":{5}}}",
+					NextSequence(),
+					DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+					ctx.LatestCompleted1mEndUtc.Value.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture),
+					(ctx.LatestCompleted1mHigh ?? 0).ToString("0.########", CultureInfo.InvariantCulture),
+					(ctx.LatestCompleted1mLow ?? 0).ToString("0.########", CultureInfo.InvariantCulture),
+					(ctx.LatestCompleted1mClose ?? 0).ToString("0.########", CultureInfo.InvariantCulture));
+				pump.EnqueueCritical("completedBar", json);
+			}
+			catch
+			{
 			}
 		}
 
@@ -454,7 +609,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 		private void OnMarketDataUpdate(object sender, MarketDataEventArgs e)
 		{
-			// Keep callback lightweight: copy values and return.
+        // Hot path: update compact latest values only. No analytics snapshot build, no serialize, no pipe I/O.
+			var sw = System.Diagnostics.Stopwatch.StartNew();
 			try
 			{
 				if (e == null)
@@ -464,12 +620,23 @@ namespace NinjaTrader.NinjaScript.AddOns
 				double? ask = null;
 				double? last = null;
 				long? lastTradeVolume = null;
+				long? bidSize = null;
+				long? askSize = null;
 				DateTime time = e.Time;
+				DateTime receivedLocal = DateTime.UtcNow;
 
 				if (e.MarketDataType == MarketDataType.Bid)
+				{
 					bid = e.Price;
+					if (e.Volume > 0)
+						bidSize = (long)e.Volume;
+				}
 				else if (e.MarketDataType == MarketDataType.Ask)
+				{
 					ask = e.Price;
+					if (e.Volume > 0)
+						askSize = (long)e.Volume;
+				}
 				else if (e.MarketDataType == MarketDataType.Last)
 				{
 					last = e.Price;
@@ -482,7 +649,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 					if (!_running || _instrument == null)
 						return;
 
-					SnapshotState next = _latest.Clone();
+					SnapshotState next = _latest;
 					next.Configured = true;
 					next.Running = true;
 					next.InstrumentSubscribed = _marketSubscribed;
@@ -490,6 +657,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 					next.Instrument = _instrument.FullName;
 					next.TickSize = _instrument.MasterInstrument != null ? (double?)_instrument.MasterInstrument.TickSize : null;
 					next.MarketDataTimeUtc = time.ToUniversalTime();
+					next.BridgeReceiveUtc = receivedLocal;
 					next.LastError = null;
 					next.ConnectionState = _ntConnected ? "live" : "offline";
 					next.Provider = string.IsNullOrEmpty(_connectionProvider) ? "NinjaTrader" : _connectionProvider;
@@ -501,10 +669,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 					if (ask.HasValue) next.Ask = ask;
 					if (last.HasValue) next.Last = last;
 					if (lastTradeVolume.HasValue) next.LastTradeVolume = lastTradeVolume;
-
-					ApplyMultiTimeframeContext(next);
-					ApplyNeutralDecision(next);
-					_latest = next;
+					if (bidSize.HasValue) next.BidSize = bidSize;
+					if (askSize.HasValue) next.AskSize = askSize;
+					next.LocalSequence = unchecked(next.LocalSequence + 1);
+					next.DepthCapability = _depthCapability;
+					// Intentionally no ApplyMultiTimeframeContext here — that runs coalesced off completed-bar path.
 				}
 			}
 			catch (Exception ex)
@@ -514,6 +683,56 @@ namespace NinjaTrader.NinjaScript.AddOns
 					_lastError = ex.Message;
 					_latest.LastError = ex.Message;
 				}
+			}
+			finally
+			{
+				sw.Stop();
+				if (_outbound != null)
+					_outbound.RecordCallbackMs(sw.Elapsed.TotalMilliseconds);
+			}
+		}
+
+		private void TrySubscribeMarketDepth(Instrument instrument)
+		{
+			// Optional Level II — never fabricate. Capability becomes AVAILABLE only when events observed.
+			try
+			{
+				if (_depthSubscribed || instrument == null)
+					return;
+				instrument.MarketDepth.Update += OnMarketDepthUpdate;
+				_depthSubscribed = true;
+				_depthCapability = "AVAILABLE_WITH_LIMITATIONS";
+			}
+			catch (Exception ex)
+			{
+				_depthCapability = "NOT_ENTITLED_OR_UNSUPPORTED";
+				_depthError = ex.Message;
+			}
+		}
+
+		private void OnMarketDepthUpdate(object sender, MarketDepthEventArgs e)
+		{
+			// Observational only — enqueue values into snapshot last-depth fields; Host records asynchronously.
+			try
+			{
+				if (e == null) return;
+				lock (_stateGate)
+				{
+					if (!_running) return;
+					SnapshotState next = _latest.Clone();
+					next.DepthSide = e.MarketDataType == MarketDataType.Ask ? "Ask" : "Bid";
+					next.DepthOperation = e.Operation.ToString();
+					next.DepthLevel = e.Position;
+					next.DepthPrice = e.Price;
+					next.DepthSize = e.Volume;
+					next.DepthReceiveUtc = DateTime.UtcNow;
+					next.DepthObserved = true;
+					_depthCapability = "AVAILABLE";
+					_latest = next;
+				}
+			}
+			catch
+			{
 			}
 		}
 
@@ -580,6 +799,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 					ApplyNeutralDecision(next);
 					_latest = next;
 				}
+				if (_execution != null)
+					_execution.OnPositionEvent(e);
 			}
 			catch
 			{
@@ -616,6 +837,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 					ApplyNeutralDecision(next);
 					_latest = next;
 				}
+				if (_execution != null)
+					_execution.OnOrderEvent(e);
 			}
 			catch
 			{
@@ -647,6 +870,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 					ApplyNeutralDecision(next);
 					_latest = next;
 				}
+				if (_execution != null)
+					_execution.OnExecutionEvent(e);
 			}
 			catch
 			{
@@ -742,6 +967,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 			bool anyFailed = context.M1Health == EgSeriesHealth.Error || context.M1Health == EgSeriesHealth.Missing
 				|| context.M5Health == EgSeriesHealth.Error || context.M5Health == EgSeriesHealth.Missing
 				|| context.M15Health == EgSeriesHealth.Error || context.M15Health == EgSeriesHealth.Missing;
+			bool anyStale = context.M1Health == EgSeriesHealth.Stale
+				|| context.M5Health == EgSeriesHealth.Stale
+				|| context.M15Health == EgSeriesHealth.Stale;
 
 			if (context.ContextReady)
 			{
@@ -750,6 +978,14 @@ namespace NinjaTrader.NinjaScript.AddOns
 				next.Activity = MapWireActivity(context.Activity);
 				next.Speed = MapWireSpeed(context.Speed);
 				next.Condition = MapWireCondition(context.Condition);
+			}
+			else if (anyStale)
+			{
+				next.ContextStatus = "stale";
+				next.Direction = "unclear";
+				next.Activity = "normal";
+				next.Speed = "normal";
+				next.Condition = "unclear";
 			}
 			else if (anyLoading && !anyFailed)
 			{
@@ -822,6 +1058,20 @@ namespace NinjaTrader.NinjaScript.AddOns
 				next.Explanation = "Historical market context is still being loaded from NinjaTrader.";
 				next.WhatToWaitFor = new List<string> { "Wait for primary 1m, 5m, and 15m historical series to become healthy." };
 				next.Blockers = new List<string>();
+				return;
+			}
+
+			if (string.Equals(next.ContextStatus, "stale", StringComparison.OrdinalIgnoreCase))
+			{
+				next.DecisionState = "stale";
+				next.Headline = "STALE DATA";
+				next.Explanation = "BarsRequest real-time bar updates have stopped or fallen behind. Level 1 ticks alone do not refresh bar analytics.";
+				next.WhatToWaitFor = new List<string>
+				{
+					"Confirm BarsRequest Update events in NinjaTrader Output / Technical Details",
+					"Stop and Start the bridge if Update event count is not increasing"
+				};
+				next.Blockers = new List<string> { "Primary multi-timeframe series are stale." };
 				return;
 			}
 
@@ -923,52 +1173,131 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 		private void ServeClient(NamedPipeServerStream server, CancellationToken token)
 		{
-			int intervalMs = 100;
+			int intervalMs = 200;
 			lock (_stateGate)
 				intervalMs = Math.Max(100, 1000 / Math.Max(1, _settings.SnapshotsPerSecond));
 
+			EgOutboundPump pump = _outbound;
+			if (pump == null)
+			{
+				pump = new EgOutboundPump();
+				pump.Start();
+				_outbound = pump;
+			}
+			pump.AttachStream(server);
+
+			if (_execution != null)
+			{
+				_execution.Bind(_account, _instrument, pump, NextSequence);
+				_execution.PublishAccountSnapshot();
+			}
+
+			// Initial full sync snapshot (replaceable slot, but published immediately on attach).
+			PublishReplaceableSnapshot(true);
+
+			Thread reader = new Thread(() => ReadHostCommands(server, token))
+			{
+				IsBackground = true,
+				Name = "MBEdgeGuard.PipeReader"
+			};
+			reader.Start();
+
 			DateTime lastHeartbeat = DateTime.UtcNow;
+			DateTime lastSnapshot = DateTime.MinValue;
+			DateTime lastWatchdogContextRefresh = DateTime.MinValue;
 
 			while (!token.IsCancellationRequested && server.IsConnected)
 			{
-				SnapshotState snap;
-				lock (_stateGate)
+				DateTime now = DateTime.UtcNow;
+				if ((now - lastSnapshot).TotalMilliseconds >= intervalMs)
 				{
-					snap = _latest.Clone();
-					snap.DashboardConnected = true;
-					_sequence++;
-					snap.Sequence = _sequence;
-					snap.SentAtUtc = DateTime.UtcNow;
-					_lastPublishUtc = snap.SentAtUtc;
+					PublishReplaceableSnapshot(false);
+					lastSnapshot = now;
 				}
 
-				string json = snap.ToJson();
-				byte[] payload = Encoding.UTF8.GetBytes(json + "\n");
-				if (payload.Length <= 65536)
+				// BarsRequest.Update can stall across the CME daily halt (~2–3pm PT) while L1
+				// ticks keep flowing. CatchUpLaggingSeries only runs inside GetSnapshotContext,
+				// which previously required a BarsUpdate-driven ScheduleContextRefresh — so
+				// completed-bar evals froze even though the dashboard stayed "live".
+				// Force a coalesced context refresh every 2s from the pipe loop so forming
+				// bars finalize and lagging series catch up off market-data time.
+				if ((now - lastWatchdogContextRefresh).TotalSeconds >= 2.0)
 				{
-					server.Write(payload, 0, payload.Length);
-					server.Flush();
+					ScheduleContextRefresh();
+					lastWatchdogContextRefresh = now;
 				}
 
-				if ((DateTime.UtcNow - lastHeartbeat).TotalSeconds >= 1.0)
+				if ((now - lastHeartbeat).TotalSeconds >= 1.0)
 				{
-					long hbSeq;
-					lock (_stateGate)
-					{
-						_sequence++;
-						hbSeq = _sequence;
-					}
 					string hb = string.Format(CultureInfo.InvariantCulture,
 						"{{\"schemaVersion\":1,\"type\":\"heartbeat\",\"source\":\"ninjatrader\",\"sequence\":{0},\"sentAtUtc\":\"{1}\"}}",
-						hbSeq,
+						NextSequence(),
 						DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
-					byte[] hbBytes = Encoding.UTF8.GetBytes(hb + "\n");
-					server.Write(hbBytes, 0, hbBytes.Length);
-					server.Flush();
-					lastHeartbeat = DateTime.UtcNow;
+					pump.EnqueueReplaceable("heartbeat", "heartbeat", hb);
+					lastHeartbeat = now;
 				}
 
-				Thread.Sleep(intervalMs);
+				if ((now - _lastHealthPublishUtc).TotalSeconds >= 2.0)
+				{
+					pump.EnqueueReplaceable("bridgeHealth", "bridgeHealth", pump.BuildHealthJson(NextSequence()));
+					_lastHealthPublishUtc = now;
+				}
+
+				Thread.Sleep(25);
+			}
+
+			pump.DetachStream();
+			try { reader.Join(500); } catch { }
+		}
+
+		private void ReadHostCommands(NamedPipeServerStream server, CancellationToken token)
+		{
+			var buffer = new byte[4096];
+			var pending = new StringBuilder();
+			while (!token.IsCancellationRequested && server != null && server.IsConnected)
+			{
+				try
+				{
+					IAsyncResult ar = server.BeginRead(buffer, 0, buffer.Length, null, null);
+					WaitHandle handle = ar.AsyncWaitHandle;
+					while (!token.IsCancellationRequested && !handle.WaitOne(100))
+					{
+						if (!server.IsConnected)
+							return;
+					}
+					if (token.IsCancellationRequested)
+						return;
+					int read = server.EndRead(ar);
+					if (read <= 0)
+						return;
+
+					pending.Append(Encoding.UTF8.GetString(buffer, 0, read));
+					string all = pending.ToString();
+					int newline;
+					while ((newline = all.IndexOf('\n')) >= 0)
+					{
+						string line = all.Substring(0, newline).Trim('\r');
+						all = all.Substring(newline + 1);
+						if (line.Length > 0 && _execution != null)
+							_execution.HandleInboundLine(line);
+					}
+					pending.Clear();
+					pending.Append(all);
+					if (pending.Length > 262144)
+						pending.Clear();
+				}
+				catch (ObjectDisposedException)
+				{
+					return;
+				}
+				catch (IOException)
+				{
+					return;
+				}
+				catch
+				{
+					Thread.Sleep(50);
+				}
 			}
 		}
 	}
@@ -1088,9 +1417,21 @@ namespace NinjaTrader.NinjaScript.AddOns
 		public double? Last;
 		public double? Bid;
 		public double? Ask;
+		public long? BidSize;
+		public long? AskSize;
 		public long? LastTradeVolume;
 		public long? SessionVolume;
 		public DateTime? MarketDataTimeUtc;
+		public DateTime? BridgeReceiveUtc;
+		public long LocalSequence;
+		public bool DepthObserved;
+		public string DepthSide;
+		public string DepthOperation;
+		public int? DepthLevel;
+		public double? DepthPrice;
+		public double? DepthSize;
+		public DateTime? DepthReceiveUtc;
+		public string DepthCapability = "NOT_OBSERVED";
 		public string Direction = "unclear";
 		public string Activity = "normal";
 		public string Speed = "normal";
@@ -1135,9 +1476,21 @@ namespace NinjaTrader.NinjaScript.AddOns
 				Last = Last,
 				Bid = Bid,
 				Ask = Ask,
+				BidSize = BidSize,
+				AskSize = AskSize,
 				LastTradeVolume = LastTradeVolume,
 				SessionVolume = SessionVolume,
 				MarketDataTimeUtc = MarketDataTimeUtc,
+				BridgeReceiveUtc = BridgeReceiveUtc,
+				LocalSequence = LocalSequence,
+				DepthObserved = DepthObserved,
+				DepthSide = DepthSide,
+				DepthOperation = DepthOperation,
+				DepthLevel = DepthLevel,
+				DepthPrice = DepthPrice,
+				DepthSize = DepthSize,
+				DepthReceiveUtc = DepthReceiveUtc,
+				DepthCapability = DepthCapability,
 				Direction = Direction,
 				Activity = Activity,
 				Speed = Speed,
@@ -1214,12 +1567,31 @@ namespace NinjaTrader.NinjaScript.AddOns
 			AppendNullableNumber(sb, "last", Last);
 			AppendNullableNumber(sb, "bid", Bid);
 			AppendNullableNumber(sb, "ask", Ask);
+			AppendNullableLong(sb, "bidSize", BidSize);
+			AppendNullableLong(sb, "askSize", AskSize);
 			AppendNullableLong(sb, "lastTradeVolume", LastTradeVolume);
 			AppendNullableLong(sb, "sessionVolume", SessionVolume);
+			AppendNullableLong(sb, "localSequence", LocalSequence);
 			if (MarketDataTimeUtc.HasValue)
 				sb.Append("\"marketDataTimeUtc\":\"").Append(MarketDataTimeUtc.Value.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append("\",");
 			else
 				sb.Append("\"marketDataTimeUtc\":null,");
+			if (BridgeReceiveUtc.HasValue)
+				sb.Append("\"bridgeReceiveUtc\":\"").Append(BridgeReceiveUtc.Value.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append("\",");
+			sb.Append("\"depthCapability\":\"").Append(Esc(DepthCapability ?? "NOT_OBSERVED")).Append("\",");
+			if (DepthObserved)
+			{
+				sb.Append("\"depth\":{");
+				sb.Append("\"side\":\"").Append(Esc(DepthSide)).Append("\",");
+				sb.Append("\"operation\":\"").Append(Esc(DepthOperation)).Append("\",");
+				if (DepthLevel.HasValue) sb.Append("\"level\":").Append(DepthLevel.Value).Append(',');
+				AppendNullableNumber(sb, "price", DepthPrice);
+				AppendNullableNumber(sb, "size", DepthSize);
+				if (DepthReceiveUtc.HasValue)
+					sb.Append("\"receiveUtc\":\"").Append(DepthReceiveUtc.Value.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture)).Append("\",");
+				if (sb[sb.Length - 1] == ',') sb.Length--;
+				sb.Append("},");
+			}
 			sb.Append("\"direction\":\"").Append(Esc(Direction)).Append("\",");
 			sb.Append("\"activity\":\"").Append(Esc(Activity)).Append("\",");
 			sb.Append("\"speed\":\"").Append(Esc(Speed)).Append("\",");
@@ -1267,11 +1639,11 @@ namespace NinjaTrader.NinjaScript.AddOns
 			if (context == null)
 				return "null";
 			StringBuilder sb = new StringBuilder(1024);
-			sb.Append("{\"analyticsVersion\":\"").Append(Esc(EgAnalyticsVersions.AnalyticsVersion)).Append("\",");
+			// Duplicate analyticsVersion key removed — single field from EgAnalyticsVersions / context.
+			sb.Append("{\"analyticsVersion\":\"").Append(Esc(context.AnalyticsVersion ?? EgAnalyticsVersions.AnalyticsVersion)).Append("\",");
 			sb.Append("\"strategyVersion\":\"").Append(Esc(EgAnalyticsVersions.StrategyVersion)).Append("\",");
 			sb.Append("\"contextReady\":").Append(context.ContextReady ? "true" : "false").Append(',');
 			sb.Append("\"contextReadyReason\":\"").Append(Esc(context.ContextReadyReason ?? string.Empty)).Append("\",");
-			sb.Append("\"analyticsVersion\":\"").Append(Esc(context.AnalyticsVersion ?? EgAnalyticsVersions.AnalyticsVersion)).Append("\",");
 			sb.Append("\"barsTimestampConvention\":\"").Append(Esc(context.BarsTimestampConvention ?? EgAnalyticsVersions.BarsTimestampConvention)).Append("\",");
 			AppendNullableDate(sb, "effectiveMarketTimeUtc", context.EffectiveMarketTimeUtc);
 			AppendNullableDate(sb, "analyticsCalculatedAtUtc", context.AnalyticsCalculatedAtUtc);
@@ -1304,6 +1676,20 @@ namespace NinjaTrader.NinjaScript.AddOns
 			AppendNullableString(sb, "confirmationInstrument", context.ConfirmationInstrument);
 			sb.Append("\"confirmationAgreement\":\"").Append(Esc(context.ConfirmationAgreement ?? "unavailable")).Append("\",");
 			sb.Append("\"confirmationUnavailableReason\":\"").Append(Esc(context.ConfirmationUnavailableReason ?? string.Empty)).Append("\",");
+			AppendNullableNumber(sb, "rangeHigh5m", context.RangeHigh5m);
+			AppendNullableNumber(sb, "rangeLow5m", context.RangeLow5m);
+			AppendNullableNumber(sb, "swingHigh5m", context.SwingHigh5m);
+			AppendNullableNumber(sb, "swingLow5m", context.SwingLow5m);
+			AppendNullableNumber(sb, "latestCompleted1mClose", context.LatestCompleted1mClose);
+			AppendNullableNumber(sb, "latestCompleted1mHigh", context.LatestCompleted1mHigh);
+			AppendNullableNumber(sb, "latestCompleted1mLow", context.LatestCompleted1mLow);
+			AppendNullableDate(sb, "latestCompleted1mEndUtc", context.LatestCompleted1mEndUtc);
+			AppendNullableNumber(sb, "latestCompletedConfirmation1mOpen", context.LatestCompletedConfirmation1mOpen);
+			AppendNullableNumber(sb, "latestCompletedConfirmation1mHigh", context.LatestCompletedConfirmation1mHigh);
+			AppendNullableNumber(sb, "latestCompletedConfirmation1mLow", context.LatestCompletedConfirmation1mLow);
+			AppendNullableNumber(sb, "latestCompletedConfirmation1mClose", context.LatestCompletedConfirmation1mClose);
+			AppendNullableDate(sb, "latestCompletedConfirmation1mEndUtc", context.LatestCompletedConfirmation1mEndUtc);
+			AppendNullableNumber(sb, "pointValue", context.PointValue);
 			sb.Append("\"series\":");
 			sb.Append(SeriesDiagnosticsToJson(context.Series));
 			sb.Append(',');
@@ -1350,10 +1736,24 @@ namespace NinjaTrader.NinjaScript.AddOns
 				AppendNullableDate(sb, "requestCompletedUtc", d.RequestCompletedUtc);
 				AppendNullableDate(sb, "firstBarUtc", d.FirstBarUtc);
 				AppendNullableDate(sb, "latestCompletedBarUtc", d.LatestCompletedBarUtc);
+				AppendNullableNumber(sb, "latestCompletedOpen", d.LatestCompletedOpen);
+				AppendNullableNumber(sb, "latestCompletedHigh", d.LatestCompletedHigh);
+				AppendNullableNumber(sb, "latestCompletedLow", d.LatestCompletedLow);
+				AppendNullableNumber(sb, "latestCompletedClose", d.LatestCompletedClose);
 				AppendNullableDate(sb, "currentFormingStartUtc", d.CurrentFormingStartUtc);
 				AppendNullableDate(sb, "currentFormingEndUtc", d.CurrentFormingEndUtc);
 				AppendNullableDate(sb, "latestRealtimeUpdateUtc", d.LatestRealtimeUpdateUtc);
+				AppendNullableDate(sb, "lastBarsUpdateEventUtc", d.LastBarsUpdateEventUtc);
 				AppendNullableDate(sb, "effectiveMarketTimeUtc", d.EffectiveMarketTimeUtc);
+				sb.Append("\"barsUpdateEventCount\":").Append(d.BarsUpdateEventCount.ToString(CultureInfo.InvariantCulture)).Append(',');
+				sb.Append("\"updateHandlerAttached\":").Append(d.UpdateHandlerAttached ? "true" : "false").Append(',');
+				sb.Append("\"requestAlive\":").Append(d.RequestAlive ? "true" : "false").Append(',');
+				sb.Append("\"requestDisposed\":").Append(d.RequestDisposed ? "true" : "false").Append(',');
+				sb.Append("\"staleThresholdMinutes\":").Append(d.StaleThresholdMinutes.ToString(CultureInfo.InvariantCulture)).Append(',');
+				if (d.SeriesAgeMinutes.HasValue)
+					sb.Append("\"seriesAgeMinutes\":").Append(d.SeriesAgeMinutes.Value.ToString("F2", CultureInfo.InvariantCulture)).Append(',');
+				else
+					sb.Append("\"seriesAgeMinutes\":null,");
 				sb.Append("\"barsTimestampConvention\":\"").Append(Esc(d.BarsTimestampConvention ?? EgAnalyticsVersions.BarsTimestampConvention)).Append("\",");
 				AppendNullableString(sb, "callbackErrorCode", d.CallbackErrorCode);
 				AppendNullableString(sb, "callbackErrorMessage", d.CallbackErrorMessage);
@@ -1470,7 +1870,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 			_warningBlock = new TextBlock
 			{
-				Text = "MB EdgeGuard Bridge only observes data. It cannot place, cancel, modify or flatten orders.",
+				Text = "MB EdgeGuard Bridge observes market data and may route orders only on Simulator-provider allowlisted SIM accounts (e.g. Sim101). Live/Playback accounts are rejected.",
 				Foreground = new SolidColorBrush(Color.FromRgb(242, 199, 92)),
 				TextWrapping = TextWrapping.Wrap,
 				Margin = new Thickness(0, 0, 0, 12)
@@ -1639,7 +2039,8 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 			StringBuilder sb = new StringBuilder();
 			sb.AppendLine("Bridge: " + (snap.Running ? "running" : "stopped"));
-			sb.AppendLine("Dashboard: " + (snap.DashboardConnected ? "connected" : "disconnected"));
+			sb.AppendLine("Dashboard pipe: " + (snap.DashboardConnected ? "connected" : "disconnected"));
+			sb.AppendLine("Last snapshot sent: " + snap.SentAtUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
 			sb.AppendLine("Instrument: " + (string.IsNullOrEmpty(settings.InstrumentFullName) ? "(not set)" : settings.InstrumentFullName));
 			sb.AppendLine("Confirmation: " + (string.IsNullOrEmpty(settings.ConfirmationInstrumentFullName) ? "(not set)" : settings.ConfirmationInstrumentFullName));
 			sb.AppendLine("Account: " + accountDisplay);

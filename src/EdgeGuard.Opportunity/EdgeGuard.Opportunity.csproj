@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- SQLitePCLRaw native advisory tracked; SQL used only for local rebuildable research index. -->
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EdgeGuard.Analytics\EdgeGuard.Analytics.csproj" />
+    <ProjectReference Include="..\EdgeGuard.NewsCalendar\EdgeGuard.NewsCalendar.csproj" />
+    <ProjectReference Include="..\EdgeGuard.Risk\EdgeGuard.Risk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.5" />
+  </ItemGroup>
+
+</Project>

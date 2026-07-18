@@ -109,6 +109,12 @@ public sealed class MarketInfo
     [JsonPropertyName("ask")]
     public decimal? Ask { get; set; }
 
+    [JsonPropertyName("bidSize")]
+    public decimal? BidSize { get; set; }
+
+    [JsonPropertyName("askSize")]
+    public decimal? AskSize { get; set; }
+
     [JsonPropertyName("lastTradeVolume")]
     public long? LastTradeVolume { get; set; }
 
@@ -259,6 +265,51 @@ public sealed class MarketContextInfo
     [JsonPropertyName("pointValue")]
     public decimal? PointValue { get; set; }
 
+    [JsonPropertyName("rangeHigh5m")]
+    public decimal? RangeHigh5m { get; set; }
+
+    [JsonPropertyName("rangeLow5m")]
+    public decimal? RangeLow5m { get; set; }
+
+    [JsonPropertyName("swingHigh5m")]
+    public decimal? SwingHigh5m { get; set; }
+
+    [JsonPropertyName("swingLow5m")]
+    public decimal? SwingLow5m { get; set; }
+
+    [JsonPropertyName("latestCompleted1mClose")]
+    public decimal? LatestCompleted1mClose { get; set; }
+
+    [JsonPropertyName("latestCompleted1mHigh")]
+    public decimal? LatestCompleted1mHigh { get; set; }
+
+    [JsonPropertyName("latestCompleted1mLow")]
+    public decimal? LatestCompleted1mLow { get; set; }
+
+    [JsonPropertyName("latestCompleted1mEndUtc")]
+    public DateTimeOffset? LatestCompleted1mEndUtc { get; set; }
+
+    [JsonPropertyName("latestCompletedConfirmation1mOpen")]
+    public decimal? LatestCompletedConfirmation1mOpen { get; set; }
+
+    [JsonPropertyName("latestCompletedConfirmation1mHigh")]
+    public decimal? LatestCompletedConfirmation1mHigh { get; set; }
+
+    [JsonPropertyName("latestCompletedConfirmation1mLow")]
+    public decimal? LatestCompletedConfirmation1mLow { get; set; }
+
+    [JsonPropertyName("latestCompletedConfirmation1mClose")]
+    public decimal? LatestCompletedConfirmation1mClose { get; set; }
+
+    [JsonPropertyName("latestCompletedConfirmation1mEndUtc")]
+    public DateTimeOffset? LatestCompletedConfirmation1mEndUtc { get; set; }
+
+    [JsonPropertyName("opportunity")]
+    public OpportunityContextInfo? Opportunity { get; set; }
+
+    [JsonPropertyName("autonomousExecution")]
+    public AutonomousExecutionInfo? AutonomousExecution { get; set; }
+
     [JsonIgnore]
     public string? SeriesHealthPrimary1m => SeriesHealth?.M1;
 
@@ -267,6 +318,573 @@ public sealed class MarketContextInfo
 
     [JsonIgnore]
     public string? SeriesHealthPrimary15m => SeriesHealth?.M15;
+}
+
+public sealed class OpportunityContextInfo
+{
+    [JsonPropertyName("engineVersion")]
+    public string? EngineVersion { get; set; }
+
+    [JsonPropertyName("primaryStatusLabel")]
+    public string? PrimaryStatusLabel { get; set; }
+
+    [JsonPropertyName("scoreDisclaimer")]
+    public string? ScoreDisclaimer { get; set; }
+
+    [JsonPropertyName("evaluatedAtUtc")]
+    public DateTimeOffset? EvaluatedAtUtc { get; set; }
+
+    [JsonPropertyName("selectedCandidateId")]
+    public string? SelectedCandidateId { get; set; }
+
+    [JsonPropertyName("diagnostics")]
+    public List<string>? Diagnostics { get; set; }
+
+    [JsonPropertyName("best")]
+    public OpportunityCandidateInfo? Best { get; set; }
+
+    [JsonPropertyName("all")]
+    public List<OpportunityCandidateInfo>? All { get; set; }
+
+    [JsonPropertyName("closestIneligible")]
+    public OpportunityCandidateInfo? ClosestIneligible { get; set; }
+
+    [JsonPropertyName("observedFocus")]
+    public OpportunityCandidateInfo? ObservedFocus { get; set; }
+
+    [JsonPropertyName("decision")]
+    public LiveDecisionInfo? Decision { get; set; }
+
+    [JsonPropertyName("researchSummary")]
+    public ResearchIntelligenceSummaryInfo? ResearchSummary { get; set; }
+
+    [JsonPropertyName("tradingMode")]
+    public string? TradingMode { get; set; }
+
+    [JsonPropertyName("tradingModeLabel")]
+    public string? TradingModeLabel { get; set; }
+
+    [JsonPropertyName("tradingModeConfigHash")]
+    public string? TradingModeConfigHash { get; set; }
+
+    [JsonPropertyName("tradingModeVersion")]
+    public string? TradingModeVersion { get; set; }
+
+    [JsonPropertyName("modeQualifiers")]
+    public List<string>? ModeQualifiers { get; set; }
+
+    [JsonPropertyName("modeBlockers")]
+    public List<string>? ModeBlockers { get; set; }
+
+    [JsonPropertyName("noSupportedScalpMessage")]
+    public string? NoSupportedScalpMessage { get; set; }
+
+    [JsonPropertyName("strategyName")]
+    public string? StrategyName { get; set; }
+
+    [JsonPropertyName("signalBook")]
+    public string? SignalBook { get; set; }
+
+    [JsonPropertyName("activeSimulatedPositions")]
+    public int? ActiveSimulatedPositions { get; set; }
+
+    [JsonPropertyName("currentPositionState")]
+    public string? CurrentPositionState { get; set; }
+
+    [JsonPropertyName("publishedSignalsToday")]
+    public int? PublishedSignalsToday { get; set; }
+
+    [JsonPropertyName("dataFreshness")]
+    public string? DataFreshness { get; set; }
+
+    [JsonPropertyName("sealedTradeCount")]
+    public int? SealedTradeCount { get; set; }
+
+    [JsonPropertyName("sealedNqNet")]
+    public decimal? SealedNqNet { get; set; }
+
+    [JsonPropertyName("sealedMnqNet")]
+    public decimal? SealedMnqNet { get; set; }
+
+    [JsonPropertyName("sealedDateRange")]
+    public string? SealedDateRange { get; set; }
+}
+
+public sealed class AutonomousExecutionInfo
+{
+    [JsonPropertyName("mode")]
+    public string? Mode { get; set; }
+
+    [JsonPropertyName("armingState")]
+    public string? ArmingState { get; set; }
+
+    [JsonPropertyName("selectedAccount")]
+    public string? SelectedAccount { get; set; }
+
+    [JsonPropertyName("selectedInstrument")]
+    public string? SelectedInstrument { get; set; }
+
+    [JsonPropertyName("quantity")]
+    public int? Quantity { get; set; }
+
+    [JsonPropertyName("frozenHashOk")]
+    public bool? FrozenHashOk { get; set; }
+
+    [JsonPropertyName("profileHash")]
+    public string? ProfileHash { get; set; }
+
+    [JsonPropertyName("configHash")]
+    public string? ConfigHash { get; set; }
+
+    [JsonPropertyName("bridgeHealth")]
+    public string? BridgeHealth { get; set; }
+
+    [JsonPropertyName("dataFreshness")]
+    public string? DataFreshness { get; set; }
+
+    [JsonPropertyName("positionState")]
+    public string? PositionState { get; set; }
+
+    [JsonPropertyName("workingEntry")]
+    public string? WorkingEntry { get; set; }
+
+    [JsonPropertyName("workingStop")]
+    public string? WorkingStop { get; set; }
+
+    [JsonPropertyName("workingTarget")]
+    public string? WorkingTarget { get; set; }
+
+    [JsonPropertyName("dailyPnl")]
+    public decimal? DailyPnl { get; set; }
+
+    [JsonPropertyName("remainingBotRisk")]
+    public decimal? RemainingBotRisk { get; set; }
+
+    [JsonPropertyName("completedTrades")]
+    public int? CompletedTrades { get; set; }
+
+    [JsonPropertyName("consecutiveLosses")]
+    public int? ConsecutiveLosses { get; set; }
+
+    [JsonPropertyName("cutoffCountdown")]
+    public string? CutoffCountdown { get; set; }
+
+    [JsonPropertyName("useSessionCutoff")]
+    public bool? UseSessionCutoff { get; set; }
+
+    [JsonPropertyName("cutoffOverrideEligible")]
+    public bool? CutoffOverrideEligible { get; set; }
+
+    [JsonPropertyName("cutoffOverrideActive")]
+    public bool? CutoffOverrideActive { get; set; }
+
+    [JsonPropertyName("lastCommandId")]
+    public string? LastCommandId { get; set; }
+
+    [JsonPropertyName("lastRejectionOrLockReason")]
+    public string? LastRejectionOrLockReason { get; set; }
+
+    [JsonPropertyName("featureEnabled")]
+    public bool? FeatureEnabled { get; set; }
+
+    [JsonPropertyName("allowedSimAccounts")]
+    public List<string>? AllowedSimAccounts { get; set; }
+
+    [JsonPropertyName("adapterKind")]
+    public string? AdapterKind { get; set; }
+
+    [JsonPropertyName("adapterLabel")]
+    public string? AdapterLabel { get; set; }
+
+    [JsonPropertyName("providerVerified")]
+    public bool? ProviderVerified { get; set; }
+
+    [JsonPropertyName("allowlisted")]
+    public bool? Allowlisted { get; set; }
+
+    [JsonPropertyName("reconciled")]
+    public bool? Reconciled { get; set; }
+
+    [JsonPropertyName("automationLocked")]
+    public bool? AutomationLocked { get; set; }
+
+    [JsonPropertyName("authoritativePosition")]
+    public string? AuthoritativePosition { get; set; }
+
+    [JsonPropertyName("bridgePerformance")]
+    public BridgePerformanceInfo? BridgePerformance { get; set; }
+
+    [JsonPropertyName("updatedAtUtc")]
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
+}
+
+public sealed class LiveDecisionInfo
+{
+    [JsonPropertyName("homeStatus")]
+    public string? HomeStatus { get; set; }
+
+    [JsonPropertyName("lifecycleStage")]
+    public string? LifecycleStage { get; set; }
+
+    [JsonPropertyName("isTodaysBest")]
+    public bool IsTodaysBest { get; set; }
+
+    [JsonPropertyName("currentMarketPrice")]
+    public decimal? CurrentMarketPrice { get; set; }
+
+    [JsonPropertyName("strengthReasons")]
+    public List<string>? StrengthReasons { get; set; }
+
+    [JsonPropertyName("warnings")]
+    public List<string>? Warnings { get; set; }
+
+    [JsonPropertyName("waitingMet")]
+    public List<string>? WaitingMet { get; set; }
+
+    [JsonPropertyName("waitingMissing")]
+    public List<string>? WaitingMissing { get; set; }
+
+    [JsonPropertyName("estimatedCompletion")]
+    public string? EstimatedCompletion { get; set; }
+
+    [JsonPropertyName("regimeLabel")]
+    public string? RegimeLabel { get; set; }
+
+    [JsonPropertyName("regimeExplanation")]
+    public string? RegimeExplanation { get; set; }
+
+    [JsonPropertyName("sessionLabel")]
+    public string? SessionLabel { get; set; }
+
+    [JsonPropertyName("sessionNote")]
+    public string? SessionNote { get; set; }
+
+    [JsonPropertyName("researchFeedback")]
+    public string? ResearchFeedback { get; set; }
+
+    [JsonPropertyName("executionExplanation")]
+    public string? ExecutionExplanation { get; set; }
+
+    [JsonPropertyName("expectedInvalidation")]
+    public string? ExpectedInvalidation { get; set; }
+
+    [JsonPropertyName("timeLimitNote")]
+    public string? TimeLimitNote { get; set; }
+
+    [JsonPropertyName("ageSeconds")]
+    public int? AgeSeconds { get; set; }
+
+    [JsonPropertyName("expiresAtUtc")]
+    public DateTimeOffset? ExpiresAtUtc { get; set; }
+
+    [JsonPropertyName("tradePlanDirection")]
+    public string? TradePlanDirection { get; set; }
+
+    [JsonPropertyName("tradePlanEntry")]
+    public string? TradePlanEntry { get; set; }
+
+    [JsonPropertyName("tradePlanStop")]
+    public string? TradePlanStop { get; set; }
+
+    [JsonPropertyName("tradePlanTarget1")]
+    public string? TradePlanTarget1 { get; set; }
+
+    [JsonPropertyName("tradePlanTarget2")]
+    public string? TradePlanTarget2 { get; set; }
+
+    [JsonPropertyName("tradePlanRisk")]
+    public string? TradePlanRisk { get; set; }
+
+    [JsonPropertyName("tradePlanRewardRisk")]
+    public string? TradePlanRewardRisk { get; set; }
+
+    [JsonPropertyName("whyNoTrade")]
+    public string? WhyNoTrade { get; set; }
+
+    [JsonPropertyName("edgeSuggestions")]
+    public List<string>? EdgeSuggestions { get; set; }
+}
+
+public sealed class ResearchIntelligenceSummaryInfo
+{
+    [JsonPropertyName("recordedCandidates")]
+    public int RecordedCandidates { get; set; }
+
+    [JsonPropertyName("hypotheticalFills")]
+    public int HypotheticalFills { get; set; }
+
+    [JsonPropertyName("resolvedOutcomes")]
+    public int ResolvedOutcomes { get; set; }
+
+    [JsonPropertyName("ambiguousOutcomes")]
+    public int AmbiguousOutcomes { get; set; }
+
+    [JsonPropertyName("invalidRecords")]
+    public int InvalidRecords { get; set; }
+
+    [JsonPropertyName("dateRange")]
+    public string? DateRange { get; set; }
+
+    [JsonPropertyName("sampleStatus")]
+    public string? SampleStatus { get; set; }
+
+    [JsonPropertyName("disclaimer")]
+    public string? Disclaimer { get; set; }
+
+    [JsonPropertyName("patternSummaries")]
+    public List<ResearchPatternSummaryInfo>? PatternSummaries { get; set; }
+}
+
+public sealed class ResearchPatternSummaryInfo
+{
+    [JsonPropertyName("patternId")]
+    public string? PatternId { get; set; }
+
+    [JsonPropertyName("direction")]
+    public string? Direction { get; set; }
+
+    [JsonPropertyName("candidates")]
+    public int Candidates { get; set; }
+
+    [JsonPropertyName("fills")]
+    public int Fills { get; set; }
+
+    [JsonPropertyName("averageR")]
+    public double? AverageR { get; set; }
+
+    [JsonPropertyName("medianR")]
+    public double? MedianR { get; set; }
+
+    [JsonPropertyName("target1Rate")]
+    public double? Target1Rate { get; set; }
+
+    [JsonPropertyName("stopRate")]
+    public double? StopRate { get; set; }
+
+    [JsonPropertyName("sampleStatus")]
+    public string? SampleStatus { get; set; }
+}
+
+public sealed class OpportunityEligibilityInfo
+{
+    [JsonPropertyName("tradeableEligible")]
+    public bool TradeableEligible { get; set; }
+
+    [JsonPropertyName("requiredConditionsMet")]
+    public int RequiredConditionsMet { get; set; }
+
+    [JsonPropertyName("requiredConditionsTotal")]
+    public int RequiredConditionsTotal { get; set; }
+
+    [JsonPropertyName("setupProgressLabel")]
+    public string? SetupProgressLabel { get; set; }
+
+    [JsonPropertyName("blockingReasons")]
+    public List<string>? BlockingReasons { get; set; }
+
+    [JsonPropertyName("rejectionReasons")]
+    public List<string>? RejectionReasons { get; set; }
+}
+
+public sealed class OpportunityScoreLineInfo
+{
+    [JsonPropertyName("category")]
+    public string? Category { get; set; }
+
+    [JsonPropertyName("earned")]
+    public int Earned { get; set; }
+
+    [JsonPropertyName("max")]
+    public int Max { get; set; }
+}
+
+public sealed class OpportunityScoreInfo
+{
+    [JsonPropertyName("total")]
+    public int Total { get; set; }
+
+    [JsonPropertyName("maxTotal")]
+    public int MaxTotal { get; set; } = 100;
+
+    [JsonPropertyName("disclaimerText")]
+    public string? DisclaimerText { get; set; }
+
+    [JsonPropertyName("lines")]
+    public List<OpportunityScoreLineInfo>? Lines { get; set; }
+}
+
+public sealed class OpportunityLevelsInfo
+{
+    [JsonPropertyName("triggerPrice")]
+    public decimal? TriggerPrice { get; set; }
+
+    [JsonPropertyName("entryZoneLow")]
+    public decimal? EntryZoneLow { get; set; }
+
+    [JsonPropertyName("entryZoneHigh")]
+    public decimal? EntryZoneHigh { get; set; }
+
+    [JsonPropertyName("stopReference")]
+    public decimal? StopReference { get; set; }
+
+    [JsonPropertyName("target1")]
+    public decimal? Target1 { get; set; }
+
+    [JsonPropertyName("target2")]
+    public decimal? Target2 { get; set; }
+
+    [JsonPropertyName("levelsStale")]
+    public bool LevelsStale { get; set; }
+}
+
+public sealed class OpportunityRiskInfo
+{
+    [JsonPropertyName("riskPoints")]
+    public decimal? RiskPoints { get; set; }
+
+    [JsonPropertyName("rewardPointsT1")]
+    public decimal? RewardPointsT1 { get; set; }
+
+    [JsonPropertyName("rewardPointsT2")]
+    public decimal? RewardPointsT2 { get; set; }
+
+    [JsonPropertyName("rewardToRiskT1")]
+    public decimal? RewardToRiskT1 { get; set; }
+
+    [JsonPropertyName("rewardToRiskT2")]
+    public decimal? RewardToRiskT2 { get; set; }
+
+    [JsonPropertyName("riskPerMnq")]
+    public decimal? RiskPerMnq { get; set; }
+
+    [JsonPropertyName("riskPerNq")]
+    public decimal? RiskPerNq { get; set; }
+
+    [JsonPropertyName("suggestedMnqContracts")]
+    public int? SuggestedMnqContracts { get; set; }
+
+    [JsonPropertyName("suggestedNqContracts")]
+    public int? SuggestedNqContracts { get; set; }
+
+    [JsonPropertyName("contractSizingNote")]
+    public string? ContractSizingNote { get; set; }
+
+    [JsonPropertyName("notes")]
+    public List<string>? Notes { get; set; }
+}
+
+public sealed class OpportunityConditionInfo
+{
+    [JsonPropertyName("id")]
+    public string? Id { get; set; }
+
+    [JsonPropertyName("label")]
+    public string? Label { get; set; }
+
+    [JsonPropertyName("required")]
+    public bool Required { get; set; }
+
+    [JsonPropertyName("met")]
+    public bool Met { get; set; }
+
+    [JsonPropertyName("unavailable")]
+    public bool Unavailable { get; set; }
+
+    [JsonPropertyName("detail")]
+    public string? Detail { get; set; }
+}
+
+public sealed class OpportunityCandidateInfo
+{
+    [JsonPropertyName("id")]
+    public string? Id { get; set; }
+
+    [JsonPropertyName("patternId")]
+    public string? PatternId { get; set; }
+
+    [JsonPropertyName("patternName")]
+    public string? PatternName { get; set; }
+
+    [JsonPropertyName("patternVersion")]
+    public string? PatternVersion { get; set; }
+
+    [JsonPropertyName("direction")]
+    public string? Direction { get; set; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("score")]
+    public OpportunityScoreInfo? Score { get; set; }
+
+    [JsonPropertyName("levels")]
+    public OpportunityLevelsInfo? Levels { get; set; }
+
+    [JsonPropertyName("risk")]
+    public OpportunityRiskInfo? Risk { get; set; }
+
+    [JsonPropertyName("conditions")]
+    public List<OpportunityConditionInfo>? Conditions { get; set; }
+
+    [JsonPropertyName("completedConditions")]
+    public List<string>? CompletedConditions { get; set; }
+
+    [JsonPropertyName("missingConditions")]
+    public List<string>? MissingConditions { get; set; }
+
+    [JsonPropertyName("rejectionReasons")]
+    public List<string>? RejectionReasons { get; set; }
+
+    [JsonPropertyName("blockingReasons")]
+    public List<string>? BlockingReasons { get; set; }
+
+    [JsonPropertyName("explanation")]
+    public string? Explanation { get; set; }
+
+    [JsonPropertyName("primaryMissingReason")]
+    public string? PrimaryMissingReason { get; set; }
+
+    [JsonPropertyName("invalidationCondition")]
+    public string? InvalidationCondition { get; set; }
+
+    [JsonPropertyName("researchLabel")]
+    public string? ResearchLabel { get; set; }
+
+    [JsonPropertyName("dataFreshness")]
+    public string? DataFreshness { get; set; }
+
+    [JsonPropertyName("setupStartUtc")]
+    public DateTimeOffset? SetupStartUtc { get; set; }
+
+    [JsonPropertyName("lastEvaluatedUtc")]
+    public DateTimeOffset? LastEvaluatedUtc { get; set; }
+
+    [JsonPropertyName("sourceBarUtc")]
+    public DateTimeOffset? SourceBarUtc { get; set; }
+
+    [JsonPropertyName("configurationHash")]
+    public string? ConfigurationHash { get; set; }
+
+    [JsonPropertyName("timeline")]
+    public List<string>? Timeline { get; set; }
+
+    [JsonPropertyName("setupProgressLabel")]
+    public string? SetupProgressLabel { get; set; }
+
+    [JsonPropertyName("distanceFromPricePoints")]
+    public decimal? DistanceFromPricePoints { get; set; }
+
+    [JsonPropertyName("tradeableEligible")]
+    public bool TradeableEligible { get; set; }
+
+    [JsonPropertyName("eligibility")]
+    public OpportunityEligibilityInfo? Eligibility { get; set; }
+
+    [JsonPropertyName("strongestRejectionReason")]
+    public string? StrongestRejectionReason { get; set; }
+
+    [JsonPropertyName("sampleStatus")]
+    public string? SampleStatus { get; set; }
 }
 
 public sealed class SeriesDiagnosticsInfo
@@ -307,6 +925,18 @@ public sealed class SeriesDiagnosticsInfo
     [JsonPropertyName("latestCompletedBarUtc")]
     public DateTimeOffset? LatestCompletedBarUtc { get; set; }
 
+    [JsonPropertyName("latestCompletedOpen")]
+    public decimal? LatestCompletedOpen { get; set; }
+
+    [JsonPropertyName("latestCompletedHigh")]
+    public decimal? LatestCompletedHigh { get; set; }
+
+    [JsonPropertyName("latestCompletedLow")]
+    public decimal? LatestCompletedLow { get; set; }
+
+    [JsonPropertyName("latestCompletedClose")]
+    public decimal? LatestCompletedClose { get; set; }
+
     [JsonPropertyName("currentFormingStartUtc")]
     public DateTimeOffset? CurrentFormingStartUtc { get; set; }
 
@@ -315,6 +945,27 @@ public sealed class SeriesDiagnosticsInfo
 
     [JsonPropertyName("latestRealtimeUpdateUtc")]
     public DateTimeOffset? LatestRealtimeUpdateUtc { get; set; }
+
+    [JsonPropertyName("lastBarsUpdateEventUtc")]
+    public DateTimeOffset? LastBarsUpdateEventUtc { get; set; }
+
+    [JsonPropertyName("barsUpdateEventCount")]
+    public long? BarsUpdateEventCount { get; set; }
+
+    [JsonPropertyName("updateHandlerAttached")]
+    public bool? UpdateHandlerAttached { get; set; }
+
+    [JsonPropertyName("requestAlive")]
+    public bool? RequestAlive { get; set; }
+
+    [JsonPropertyName("requestDisposed")]
+    public bool? RequestDisposed { get; set; }
+
+    [JsonPropertyName("staleThresholdMinutes")]
+    public int? StaleThresholdMinutes { get; set; }
+
+    [JsonPropertyName("seriesAgeMinutes")]
+    public double? SeriesAgeMinutes { get; set; }
 
     [JsonPropertyName("effectiveMarketTimeUtc")]
     public DateTimeOffset? EffectiveMarketTimeUtc { get; set; }
@@ -474,4 +1125,7 @@ public sealed class UiSettingsMessage
 
     [JsonPropertyName("riskProfileJson")]
     public string? RiskProfileJson { get; set; }
+
+    [JsonPropertyName("tradingMode")]
+    public string? TradingMode { get; set; }
 }

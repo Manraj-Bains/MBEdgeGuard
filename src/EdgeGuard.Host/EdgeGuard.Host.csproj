@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationTitle>MB EdgeGuard</ApplicationTitle>
     <RootNamespace>EdgeGuard.Host</RootNamespace>
     <AssemblyName>EdgeGuard.Host</AssemblyName>
@@ -22,6 +23,7 @@
     <ProjectReference Include="..\EdgeGuard.Research\EdgeGuard.Research.csproj" />
     <ProjectReference Include="..\EdgeGuard.Validation\EdgeGuard.Validation.csproj" />
     <ProjectReference Include="..\EdgeGuard.Risk\EdgeGuard.Risk.csproj" />
+    <ProjectReference Include="..\EdgeGuard.Opportunity\EdgeGuard.Opportunity.csproj" />
   </ItemGroup>
 
   <!-- Copy React production build into output/ui when present -->

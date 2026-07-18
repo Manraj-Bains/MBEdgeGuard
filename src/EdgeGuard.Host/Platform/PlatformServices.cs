@@ -2,6 +2,17 @@ using System.IO;
 using System.Text.Json;
 using EdgeGuard.Analytics;
 using EdgeGuard.NewsCalendar;
+using EdgeGuard.Opportunity;
+using EdgeGuard.Opportunity.AutonomousExecution;
+using EdgeGuard.Opportunity.ForwardProof;
+using EdgeGuard.Opportunity.FrozenLiveDebug;
+using EdgeGuard.Opportunity.FrozenScalperOnly;
+using EdgeGuard.Opportunity.LiveResearch;
+using EdgeGuard.Opportunity.OrderFlow;
+using EdgeGuard.Opportunity.ActiveScalper;
+using EdgeGuard.Opportunity.Research;
+using EdgeGuard.Host.Bridge;
+using EdgeGuard.Host.Protocol;
 using EdgeGuard.Research;
 using EdgeGuard.Risk;
 using EdgeGuard.Validation;
@@ -29,10 +40,44 @@ public sealed class PlatformServices
     private ResearchReport? _importedReport;
     private ValidationResult? _lastValidation;
     private readonly SessionReviewStore _sessionReview = new();
+    private OpportunityEngineConfig _opportunityConfig = OpportunityEngineConfig.CreateDefaults();
+    private OpportunityEngine _opportunityEngine = null!;
+    private readonly ResearchStore? _researchStore;
+    private TradingMode _tradingMode = TradingMode.OpportunityEngine;
+    private TradingModeConfig _modeConfig = SelectiveScalperConfigStore.BuildOpportunityEngineMode(
+        OpportunityEngineConfig.CreateDefaults());
+    private TradingModeState _modeState = new();
+    private readonly FrozenScalperRuntimeOptions _runtimeOptions;
+    private readonly ForwardProofLiveTracker? _forwardProof;
+    private readonly OrderFlowLiveRecorder? _orderFlowRecorder;
+    private readonly LiveResearchOpportunityTracker? _liveResearch;
+    private readonly ActiveScalperRawRecorder? _activeScalperRecorder;
+    private readonly ActiveScalperLiveEngine? _activeScalperEngine;
+    private readonly FrozenLiveDebugTracker _frozenLiveDebug = new();
+    private readonly FrozenScalperOnePositionState _onePosition = new();
+    private readonly FrozenScalperFunnelRecorder _funnelRecorder;
+    private readonly FrozenOnePositionLiveRecorder _frozenOnePositionRecorder;
+    private readonly DualExecutionAdapter _executionAdapter;
+    private readonly ExecutionCoordinator _autonomousExecution;
+    private BridgePerformanceInfo? _latestBridgePerformance;
+
+    public ForwardProofLiveTracker? ForwardProof => _forwardProof;
+    public OrderFlowLiveRecorder? OrderFlowRecorder => _orderFlowRecorder;
+    public LiveResearchOpportunityTracker? LiveResearch => _liveResearch;
+    public ActiveScalperRawRecorder? ActiveScalperRecorder => _activeScalperRecorder;
+    public ActiveScalperLiveEngine? ActiveScalperEngine => _activeScalperEngine;
+    public FrozenLiveDebugTracker FrozenLiveDebug => _frozenLiveDebug;
+    public FrozenScalperRuntimeOptions RuntimeOptions => _runtimeOptions;
+    public FrozenScalperOnePositionState OnePosition => _onePosition;
+    public FrozenScalperFunnelRecorder FunnelRecorder => _funnelRecorder;
+    public FrozenOnePositionLiveRecorder FrozenOnePositionRecorder => _frozenOnePositionRecorder;
+    public ExecutionCoordinator AutonomousExecution => _autonomousExecution;
+    public DualExecutionAdapter ExecutionAdapter => _executionAdapter;
+    public bool FrozenScalperOnly => _runtimeOptions.FrozenScalperOnly;
 
     public string RootDirectory { get; }
 
-    public PlatformServices(string? rootDirectory = null)
+    public PlatformServices(string? rootDirectory = null, FrozenScalperRuntimeOptions? runtimeOptions = null)
     {
         RootDirectory = rootDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -42,10 +87,336 @@ public sealed class PlatformServices
         Directory.CreateDirectory(Path.Combine(RootDirectory, "calendar"));
         Directory.CreateDirectory(Path.Combine(RootDirectory, "risk"));
         Directory.CreateDirectory(Path.Combine(RootDirectory, "session"));
+        Directory.CreateDirectory(Path.Combine(RootDirectory, "opportunity"));
+
+        _runtimeOptions = runtimeOptions
+            ?? FrozenScalperRuntimeOptions.LoadOrDefault(
+                Path.Combine(RootDirectory, "opportunity", FrozenScalperRuntimeOptions.FileName));
+        // Broker execution is permanently refused.
+        _runtimeOptions.EnableBrokerExecution = false;
+        FrozenScalperRuntimeOptions.TrySave(_runtimeOptions,
+            Path.Combine(RootDirectory, "opportunity", FrozenScalperRuntimeOptions.FileName));
+
+        _funnelRecorder = new FrozenScalperFunnelRecorder(RootDirectory);
+        _frozenOnePositionRecorder = new FrozenOnePositionLiveRecorder(RootDirectory);
+
+        var autoOpts = AutonomousExecutionOptions.LoadOrDefault(
+            Path.Combine(RootDirectory, "autonomous-execution", "v1", AutonomousExecutionOptions.FileName));
+        // Broker execution remains permanently refused; SIM adapter only.
+        _runtimeOptions.EnableBrokerExecution = false;
+        _executionAdapter = new DualExecutionAdapter(new SimExecutionAdapter(), () => autoOpts.AdapterKind);
+        _autonomousExecution = new ExecutionCoordinator(
+            autoOpts,
+            _executionAdapter,
+            Path.Combine(RootDirectory, "autonomous-execution", "v1"));
+
+        // Conditional construction — disabled services must not start workers.
+        if (_runtimeOptions.EnableForwardSelectiveTracker || _runtimeOptions.EnableForwardIntradayTracker)
+            _forwardProof = new ForwardProofLiveTracker();
+        if (_runtimeOptions.EnableOrderFlowRecorder && !_runtimeOptions.FrozenScalperOnly)
+            _orderFlowRecorder = new OrderFlowLiveRecorder();
+        if (_runtimeOptions.EnableResearchOpportunityTracker && !_runtimeOptions.FrozenScalperOnly)
+            _liveResearch = new LiveResearchOpportunityTracker();
+        if (_runtimeOptions.EnableActiveScalper && !_runtimeOptions.FrozenScalperOnly)
+        {
+            _activeScalperRecorder = new ActiveScalperRawRecorder();
+            _activeScalperEngine = new ActiveScalperLiveEngine(uiHz: 8);
+        }
+
         TryLoadPersisted();
+        _researchStore = _runtimeOptions.EnableResearchPersistence && !_runtimeOptions.FrozenScalperOnly
+            ? new ResearchStore(Path.Combine(RootDirectory, "research"))
+            : null;
+
+        var (bound, bindNote, _) = FrozenLiveConfigBinder.EnsureBound(OpportunityConfigPath);
+        _opportunityConfig = bound;
+        Directory.CreateDirectory(Path.Combine(RootDirectory, "session"));
+        File.AppendAllText(
+            Path.Combine(RootDirectory, "session", "frozen-config-bind.jsonl"),
+            JsonSerializer.Serialize(new
+            {
+                atUtc = DateTimeOffset.UtcNow,
+                note = bindNote,
+                effectiveConfigHash = _opportunityConfig.ComputeConfigurationHash(),
+                frozenProfileHash = FrozenLiveDebugConstants.FrozenProfileHash,
+                frozenScalperOnly = _runtimeOptions.FrozenScalperOnly
+            }, JsonOptions) + Environment.NewLine);
+
+        if (!_activation.ExplicitlyEnabled)
+            _opportunityConfig.NewsPolicy = NewsPolicy.Informational;
+        else
+            _opportunityConfig.NewsPolicy = NewsPolicy.BlockIfUnknown;
+
+        LoadTradingModeState();
+        if (_runtimeOptions.FrozenScalperOnly)
+        {
+            _tradingMode = TradingMode.OpportunityEngine;
+            _modeState.ActiveMode = TradingMode.OpportunityEngine;
+            // No selective cooldown / daily caps in frozen-only.
+            _modeState.CooldownUntilUtc = null;
+            _modeState.PromotedReadyCountToday = 0;
+        }
+
+        RebuildEngineForActiveMode();
+        try { _frozenLiveDebug.Start(); }
+        catch { /* never break Host startup */ }
     }
 
+    public OpportunityEngine Opportunity => _opportunityEngine;
+    public ResearchStore? ResearchIntelligence => _researchStore;
+
+    public TradingMode ActiveTradingMode
+    {
+        get { lock (_gate) return _tradingMode; }
+    }
+
+    public TradingModeConfig ActiveModeConfig
+    {
+        get { lock (_gate) return _modeConfig; }
+    }
+
+    public TradingModeState ModeRuntimeState
+    {
+        get { lock (_gate) return _modeState; }
+    }
+
+    public OpportunityEngineConfig OpportunityConfig
+    {
+        get { lock (_gate) return _opportunityConfig; }
+    }
+
+    public void SaveOpportunityConfig(OpportunityEngineConfig config)
+    {
+        lock (_gate)
+        {
+            if (_runtimeOptions.FrozenScalperOnly)
+            {
+                var hash = config.ComputeConfigurationHash();
+                if (!string.Equals(hash, FrozenLiveDebugConstants.FrozenConfigHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Refuse in-process drift away from sealed frozen config.
+                    return;
+                }
+            }
+            _opportunityConfig = config;
+            OpportunityConfigStore.Save(config, OpportunityConfigPath);
+            if (_tradingMode == TradingMode.OpportunityEngine)
+                RebuildEngineForActiveMode();
+        }
+    }
+
+    public void ResetOpportunityConfig()
+    {
+        // Reset to the frozen research production config (not CreateDefaults) so FrozenScalperPromotion keeps matching.
+        var frozen = FrozenLiveConfigBinder.LoadFrozenResearchConfig();
+        SaveOpportunityConfig(frozen);
+    }
+
+    /// <summary>
+    /// Switch trading mode. Clears live candidate selection only — never cancels orders (none are placed).
+    /// </summary>
+    public void SetTradingMode(TradingMode mode)
+    {
+        lock (_gate)
+        {
+            if (_runtimeOptions.FrozenScalperOnly)
+            {
+                // Frozen Scalper Only forces OpportunityEngine; SelectiveScalper is refused.
+                if (!_runtimeOptions.EnableSelectiveScalper || mode != TradingMode.OpportunityEngine)
+                    mode = TradingMode.OpportunityEngine;
+            }
+
+            if (_tradingMode == mode)
+                return;
+
+            var previous = _tradingMode;
+            _tradingMode = mode;
+            _modeState.ActiveMode = mode;
+            _modeState.LastSwitchUtc = DateTimeOffset.UtcNow;
+            _modeState.ActiveCandidateId = null;
+            _modeState.LastAlertCandidateId = null;
+            _modeState.LastAlertUtc = null;
+            _modeState.CooldownUntilUtc = null;
+            RebuildEngineForActiveMode();
+            _opportunityEngine.ResetLiveSelectionState();
+            PersistTradingModeState();
+            File.AppendAllText(
+                Path.Combine(RootDirectory, "session", "mode-transitions.jsonl"),
+                JsonSerializer.Serialize(new
+                {
+                    atUtc = DateTimeOffset.UtcNow,
+                    from = previous.ToString(),
+                    to = mode.ToString(),
+                    configHash = _modeConfig.Research.StrategyConfigHash,
+                    frozenScalperOnly = _runtimeOptions.FrozenScalperOnly,
+                    note = "Live candidate selection cleared. Historical records preserved. No orders."
+                }, JsonOptions) + Environment.NewLine);
+        }
+    }
+
+    private void RebuildEngineForActiveMode()
+    {
+        if (_tradingMode == TradingMode.SelectiveScalper
+            && !_runtimeOptions.FrozenScalperOnly
+            && _runtimeOptions.EnableSelectiveScalper)
+        {
+            if (!File.Exists(SelectiveScalperConfigPath))
+            {
+                var bundled = SelectiveScalperConfigStore.LoadOrDefault();
+                SelectiveScalperConfigStore.Save(bundled, SelectiveScalperConfigPath);
+            }
+
+            var doc = SelectiveScalperConfigStore.LoadOrDefault(SelectiveScalperConfigPath);
+            _modeConfig = SelectiveScalperConfigStore.ToTradingModeConfig(doc);
+            _opportunityEngine = new OpportunityEngine(
+                _modeConfig.Engine,
+                new CandidateEventRecorder(Path.Combine(RootDirectory, "opportunity")),
+                researchStore: _researchStore,
+                learning: _runtimeOptions.EnableLearning && !_runtimeOptions.FrozenScalperOnly
+                    ? new LearningEngine(Path.Combine(RootDirectory, "learning"))
+                    : null);
+        }
+        else
+        {
+            _tradingMode = TradingMode.OpportunityEngine;
+            _modeConfig = SelectiveScalperConfigStore.BuildOpportunityEngineMode(_opportunityConfig);
+            _opportunityEngine = new OpportunityEngine(
+                _opportunityConfig,
+                new CandidateEventRecorder(Path.Combine(RootDirectory, "opportunity")),
+                researchStore: _researchStore,
+                learning: _runtimeOptions.EnableLearning && !_runtimeOptions.FrozenScalperOnly
+                    ? new LearningEngine(Path.Combine(RootDirectory, "learning"))
+                    : null);
+        }
+
+        _modeState.ActiveMode = _tradingMode;
+        // Publish frozen engine hash as the strategy identity when frozen-only; keep mode wrapper separate.
+        _modeState.ActiveConfigHash = _runtimeOptions.FrozenScalperOnly
+            ? FrozenLiveDebugConstants.FrozenConfigHash
+            : _modeConfig.Research.StrategyConfigHash;
+        _modeState.ActiveModeVersion = _modeConfig.ModeVersion;
+    }
+
+    private void LoadTradingModeState()
+    {
+        try
+        {
+            if (!File.Exists(TradingModeStatePath)) return;
+            var loaded = JsonSerializer.Deserialize<TradingModeState>(
+                File.ReadAllText(TradingModeStatePath), JsonOptions);
+            if (loaded is null) return;
+            _modeState = loaded;
+            _tradingMode = loaded.ActiveMode;
+        }
+        catch
+        {
+            /* keep defaults */
+        }
+    }
+
+    private void PersistTradingModeState()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(TradingModeStatePath)!);
+        File.WriteAllText(TradingModeStatePath, JsonSerializer.Serialize(_modeState, JsonOptions));
+    }
+
+    private string OpportunityConfigPath => Path.Combine(RootDirectory, "opportunity", "engine-config.json");
+    private string SelectiveScalperConfigPath => Path.Combine(RootDirectory, "opportunity", "selective-scalper.json");
+    private string TradingModeStatePath => Path.Combine(RootDirectory, "opportunity", "trading-mode-state.json");
+
     public SessionReviewStore SessionReview => _sessionReview;
+
+    public void BindNinjaTraderTransport(Func<ExecutionCommandMessage, Task> sendAsync)
+    {
+        var nt = new NinjaTraderSimExecutionAdapter(sendAsync);
+        _executionAdapter.BindNinjaTrader(nt);
+    }
+
+    public void OnBridgePipeConnected()
+    {
+        _autonomousExecution.OnBridgeReconnect();
+        _executionAdapter.NinjaTrader?.OnPipeConnected();
+        // Emergency Stop locks NT automation until cleared. After Host restart (Disarmed)
+        // or any non-emergency arming state, clear the NT lock so Sim can re-arm.
+        if (_autonomousExecution.ArmingState is not ArmingState.EmergencyStopped)
+            _executionAdapter.NinjaTrader?.RequestClearAutomationLock();
+    }
+
+    public void OnBridgePipeDisconnected()
+    {
+        _autonomousExecution.OnBridgeDisconnect();
+        _executionAdapter.NinjaTrader?.OnPipeDisconnected();
+    }
+
+    public void HandleExecutionEvent(BridgeExecutionEventMessage evt)
+    {
+        _executionAdapter.NinjaTrader?.ApplyEvent(evt);
+
+        if (string.Equals(evt.Type, "bridgeHealth", StringComparison.OrdinalIgnoreCase))
+        {
+            _latestBridgePerformance = new BridgePerformanceInfo
+            {
+                Health = evt.Health,
+                DegradeReason = evt.DegradeReason,
+                CriticalDepth = evt.CriticalDepth,
+                CriticalCapacity = evt.CriticalCapacity,
+                ReplaceableDepth = evt.ReplaceableDepth,
+                ReplaceableCapacity = evt.ReplaceableCapacity,
+                CriticalProduced = evt.CriticalProduced,
+                CriticalSent = evt.CriticalSent,
+                CriticalDropped = evt.CriticalDropped,
+                ReplaceableProduced = evt.ReplaceableProduced,
+                ReplaceableSent = evt.ReplaceableSent,
+                ReplaceableCoalesced = evt.ReplaceableCoalesced,
+                ReplaceableDropped = evt.ReplaceableDropped,
+                CallbackP95Ms = evt.CallbackP95Ms,
+                WriteP95Ms = evt.WriteP95Ms,
+                ManagedMemoryBytes = evt.ManagedMemoryBytes,
+                WorkerCount = evt.WorkerCount,
+                ActiveSubscriptions = evt.ActiveSubscriptions,
+                DuplicateSubscriptionWarning = evt.DuplicateSubscriptionWarning,
+                UpdatedAtUtc = evt.SentAtUtc == default ? DateTimeOffset.UtcNow : evt.SentAtUtc
+            };
+            _autonomousExecution.UpdateBridgePerformance(new BridgePerformanceSnapshot
+            {
+                Health = _latestBridgePerformance.Health,
+                DegradeReason = _latestBridgePerformance.DegradeReason,
+                CriticalDepth = _latestBridgePerformance.CriticalDepth,
+                CriticalCapacity = _latestBridgePerformance.CriticalCapacity,
+                ReplaceableDepth = _latestBridgePerformance.ReplaceableDepth,
+                ReplaceableCapacity = _latestBridgePerformance.ReplaceableCapacity,
+                CriticalProduced = _latestBridgePerformance.CriticalProduced,
+                CriticalSent = _latestBridgePerformance.CriticalSent,
+                CriticalDropped = _latestBridgePerformance.CriticalDropped,
+                ReplaceableProduced = _latestBridgePerformance.ReplaceableProduced,
+                ReplaceableSent = _latestBridgePerformance.ReplaceableSent,
+                ReplaceableCoalesced = _latestBridgePerformance.ReplaceableCoalesced,
+                ReplaceableDropped = _latestBridgePerformance.ReplaceableDropped,
+                CallbackP95Ms = _latestBridgePerformance.CallbackP95Ms,
+                WriteP95Ms = _latestBridgePerformance.WriteP95Ms,
+                ManagedMemoryBytes = _latestBridgePerformance.ManagedMemoryBytes,
+                WorkerCount = _latestBridgePerformance.WorkerCount,
+                ActiveSubscriptions = _latestBridgePerformance.ActiveSubscriptions,
+                DuplicateSubscriptionWarning = _latestBridgePerformance.DuplicateSubscriptionWarning,
+                UpdatedAtUtc = _latestBridgePerformance.UpdatedAtUtc
+            });
+        }
+
+        var nt = _executionAdapter.NinjaTrader;
+        if (nt is not null && evt.Type is "accountSnapshot" or "bridgeHealth" or "connectionUpdate" or "positionUpdate")
+        {
+            _autonomousExecution.ApplyAdapterAuthState(
+                connected: nt.IsConnected,
+                providerVerified: nt.ProviderVerified,
+                allowlisted: nt.Allowlisted,
+                reconciled: nt.Reconciled,
+                automationLocked: nt.AutomationLocked,
+                bridgePipeHealth: nt.BridgePipeHealth);
+        }
+    }
+
+    public BridgePerformanceInfo? LatestBridgePerformance => _latestBridgePerformance;
+
     public RiskProfile RiskProfile
     {
         get { lock (_gate) return _riskProfile; }
@@ -98,7 +469,24 @@ public sealed class PlatformServices
             {
                 ImportResearchReport(settings.ResearchReportJson, persist: true);
             }
+        }
 
+        if (!string.IsNullOrWhiteSpace(settings.TradingMode)
+            && TradingModeCatalog.TryParse(settings.TradingMode, out var requested)
+            && requested != ActiveTradingMode)
+        {
+            if (FrozenScalperOnly && requested != TradingMode.OpportunityEngine)
+            {
+                // Ignore UI mode mutations away from OpportunityEngine.
+            }
+            else
+            {
+                SetTradingMode(requested);
+            }
+        }
+
+        lock (_gate)
+        {
             var previousStrategy = _activation.StrategyVersion;
             var previousHash = _activation.ReportHash;
 
@@ -330,6 +718,7 @@ public sealed class UiPlatformSettings
     public string? ResearchReportJson { get; set; }
     public string? NewsCalendarCsv { get; set; }
     public string? RiskProfileJson { get; set; }
+    public string? TradingMode { get; set; }
     public string? ActivatedBy { get; set; }
     public DateTimeOffset? ReviewByUtc { get; set; }
 }
@@ -578,6 +967,458 @@ public static class SnapshotDecisionEnricher
             && platform.Activation.ExplicitlyEnabled)
             blockers.Add(news.Explanation);
 
+        // Infer point value when bridge did not send it (MNQ/NQ conventions).
+        context.PointValue ??= FuturesPointValues.DollarsPerPoint(snapshot.Market.Instrument) switch
+        {
+            <= 0 => null,
+            var pv => pv
+        };
+
+        // Run Opportunity Engine (deterministic patterns) before risk sizing uses stop distance.
+        OpportunityEngineSnapshot? opportunitySnap = null;
+        if (!string.Equals(snapshot.Source, "mock", StringComparison.OrdinalIgnoreCase))
+        {
+            var tradingMode = platform.FrozenScalperOnly
+                ? TradingMode.OpportunityEngine
+                : platform.ActiveTradingMode;
+            var modeConfig = platform.ActiveModeConfig;
+            var modeState = platform.ModeRuntimeState;
+            var oppConfig = tradingMode == TradingMode.SelectiveScalper && !platform.FrozenScalperOnly
+                ? modeConfig.Engine
+                : platform.OpportunityConfig;
+            if (platform.Activation.ExplicitlyEnabled)
+                oppConfig.NewsPolicy = NewsPolicy.BlockIfUnknown;
+            else
+                oppConfig.NewsPolicy = NewsPolicy.Informational;
+
+            var evalCtx = OpportunitySnapshotMapper.BuildContext(
+                snapshot,
+                oppConfig,
+                news.Status,
+                news.Explanation,
+                dataStale,
+                guidanceAllowed,
+                validationStatus,
+                nowUtc,
+                platform.FrozenScalperOnly
+                    ? Array.Empty<EdgeGuard.Opportunity.Research.PatternResearchProfile>()
+                    : TradingModeCatalog.LoadProfilesForMode(tradingMode),
+                tradingMode,
+                modeConfig,
+                modeState,
+                frozenScalperOnly: platform.FrozenScalperOnly);
+            opportunitySnap = platform.Opportunity.Evaluate(evalCtx);
+
+            FrozenScalperOnlyPipeline.Result? frozenResult = null;
+            if (platform.FrozenScalperOnly)
+            {
+                var barUtc = evalCtx.LatestCompleted1mEndUtc ?? nowUtc;
+                var instrument = snapshot.Market.Instrument;
+                var positionBefore = platform.OnePosition.Peek(instrument);
+                string? signalId = null;
+                decimal? publicationFillPrice = null;
+                // ResearchRunner order: decide/open while prior occupancy still blocks this bar,
+                // then resolve exits (no same-bar re-entry after close).
+                frozenResult = FrozenScalperOnlyPipeline.Select(
+                    opportunitySnap, evalCtx, platform.RuntimeOptions, platform.OnePosition);
+                opportunitySnap = frozenResult.Snapshot;
+                if (frozenResult.Published
+                    && frozenResult.Selected is { Status: OpportunityStatus.ReadyCandidate } published)
+                {
+                    signalId = platform.FrozenOnePositionRecorder.CreateSignalId(published, evalCtx, barUtc);
+                    var confirmationClose = evalCtx.LatestCompleted1mClose;
+                    if (confirmationClose is not null)
+                    {
+                        var slip = FuturesPointValues.TicksToPoints(platform.Opportunity.Config.SlippageTicks);
+                        publicationFillPrice = published.Direction == OpportunityDirection.Long
+                            ? confirmationClose.Value + slip
+                            : confirmationClose.Value - slip;
+                    }
+                    var opened = platform.OnePosition.TryOpen(
+                        instrument,
+                        barUtc,
+                        barsHeld: platform.Opportunity.Config.SetupExpiryBars,
+                        structureKey: signalId,
+                        direction: published.Direction.ToString(),
+                        entry: publicationFillPrice,
+                        stop: published.Levels.StopReference,
+                        target: published.Levels.Target1);
+                    if (opened && signalId is not null)
+                    {
+                        try
+                        {
+                            platform.AutonomousExecution.OnPublication(new FrozenPublicationEvent
+                            {
+                                SignalId = signalId,
+                                CandidateId = published.Id,
+                                Instrument = instrument ?? "MNQ",
+                                Direction = published.Direction.ToString(),
+                                SignalUtc = barUtc,
+                                SourceBarUtc = evalCtx.LatestCompleted1mEndUtc,
+                                Entry = publicationFillPrice ?? published.Levels.TriggerPrice ?? published.Levels.EntryZoneLow,
+                                Stop = published.Levels.StopReference,
+                                Target1 = published.Levels.Target1,
+                                Target2 = published.Levels.Target2,
+                                RiskPoints = published.Risk.RiskPoints,
+                                ProfileHash = FrozenLiveDebugConstants.FrozenProfileHash,
+                                ConfigHash = FrozenLiveDebugConstants.FrozenConfigHash
+                            });
+                        }
+                        catch { /* never break frozen publication path */ }
+                    }
+                }
+                // Resolve only positions opened on earlier bars (match ResearchOutcome fill-bar skip).
+                platform.OnePosition.ResolveAgainstBar(
+                    instrument,
+                    barUtc,
+                    evalCtx.LatestCompleted1mHigh ?? evalCtx.Last ?? 0m,
+                    evalCtx.LatestCompleted1mLow ?? evalCtx.Last ?? 0m,
+                    platform.Opportunity.Config.SetupExpiryBars,
+                    resolveOpenedOnThisBar: false);
+                platform.OnePosition.AdvanceTo(barUtc);
+                var positionAfter = platform.OnePosition.Peek(instrument);
+                try
+                {
+                    platform.FunnelRecorder.RecordBar(
+                        evalCtx.LatestCompleted1mEndUtc,
+                        frozenResult,
+                        evalCtx,
+                        instrument);
+                    platform.FrozenOnePositionRecorder.RecordBar(
+                        evalCtx.LatestCompleted1mEndUtc,
+                        frozenResult,
+                        evalCtx,
+                        instrument,
+                        positionBefore,
+                        positionAfter,
+                        snapshot.Context?.LatestCompletedConfirmation1mEndUtc,
+                        signalId,
+                        publicationFillPrice);
+                }
+                catch { /* never break live path */ }
+            }
+
+            var researchSummary = platform.RuntimeOptions.EnableExtendedAnalytics
+                                  && !platform.FrozenScalperOnly
+                                  && platform.ResearchIntelligence is not null
+                ? BuildResearchSummary(platform.ResearchIntelligence)
+                : null;
+            context.Opportunity = OpportunitySnapshotMapper.ToWire(opportunitySnap, researchSummary);
+            if (platform.FrozenScalperOnly && context.Opportunity is not null)
+            {
+                var active = platform.OnePosition.Peek(snapshot.Market.Instrument);
+                context.Opportunity.StrategyName = FrozenOnePositionLiveRecorder.StrategyName;
+                context.Opportunity.SignalBook = FrozenOnePositionLiveRecorder.BookName;
+                context.Opportunity.ActiveSimulatedPositions = active is null ? 0 : 1;
+                context.Opportunity.CurrentPositionState = active is null
+                    ? "FLAT"
+                    : $"{active.Direction} active since {active.EntryUtc:o}";
+                context.Opportunity.PublishedSignalsToday = platform.FrozenOnePositionRecorder.PublishedToday;
+                context.Opportunity.DataFreshness = frozenResult?.RejectionStage is "data" or "mnq-coverage" or "mes-coverage"
+                    ? "DEGRADED"
+                    : "HEALTHY";
+                context.Opportunity.SealedTradeCount = FrozenOnePositionLiveRecorder.SealedTrades;
+                context.Opportunity.SealedNqNet = FrozenOnePositionLiveRecorder.SealedNqNet;
+                context.Opportunity.SealedMnqNet = FrozenOnePositionLiveRecorder.SealedMnqNet;
+                context.Opportunity.SealedDateRange = FrozenOnePositionLiveRecorder.SealedDateRange;
+            }
+
+            try
+            {
+                var sh = snapshot.Context?.SeriesHealth;
+                // Primary MNQ series gate data-health / auto-disarm.
+                // Confirmation (MES) health is a strategy filter (MES_CONFIRMATION_*), not a hard
+                // data-unhealthy signal — ConfM1=error previously false-disarmed Armed sessions
+                // while MNQ M1/M5/M15 stayed healthy (observed 2026-07-17 13:40 PT).
+                bool dataHealthy;
+                if (sh is null)
+                {
+                    // Context still loading / L1-only frames: do not treat as unhealthy.
+                    dataHealthy = !dataStale;
+                }
+                else
+                {
+                    dataHealthy =
+                        string.Equals(sh.M1, "healthy", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(sh.M5, "healthy", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(sh.M15, "healthy", StringComparison.OrdinalIgnoreCase);
+                    if (snapshot.Context?.ContextReady == false)
+                        dataHealthy = false;
+                }
+
+                var bridgeConnected = string.Equals(snapshot.Connection?.State, "live", StringComparison.OrdinalIgnoreCase)
+                                      || string.Equals(snapshot.Connection?.State, "connected", StringComparison.OrdinalIgnoreCase)
+                                      || snapshot.Bridge?.Running == true
+                                      || (platform.ExecutionAdapter.NinjaTrader?.IsConnected ?? false)
+                                      || platform.ExecutionAdapter.IsConnected;
+                var nt = platform.ExecutionAdapter.NinjaTrader;
+                platform.AutonomousExecution.OnExternalState(new ObservedExternalState
+                {
+                    BridgeConnected = bridgeConnected,
+                    DataHealthy = dataHealthy,
+                    BridgePipeHealth = nt?.BridgePipeHealth,
+                    ProviderVerified = nt?.ProviderVerified ?? false,
+                    Allowlisted = nt?.Allowlisted ?? false,
+                    Reconciled = nt?.Reconciled ?? false,
+                    AutomationLocked = nt?.AutomationLocked ?? false,
+                    ObservedPosition = snapshot.Risk?.Position,
+                    ObservedQuantity = snapshot.Risk?.Quantity,
+                    WorkingOrderCount = snapshot.Risk?.WorkingOrderCount ?? 0,
+                    EffectiveMarketTimeUtc = snapshot.Context?.EffectiveMarketTimeUtc,
+                    LastPriceTimeUtc = snapshot.Market?.MarketDataTimeUtc,
+                    Last = snapshot.Market?.Last,
+                    Bid = snapshot.Market?.Bid,
+                    Ask = snapshot.Market?.Ask,
+                    AccountName = snapshot.Risk?.AccountName,
+                    HostBridgeClockSkew = snapshot.SentAtUtc is { } sent
+                        ? DateTimeOffset.UtcNow - sent
+                        : null
+                });
+                if (evalCtx.LatestCompleted1mEndUtc is { } barEnd
+                    && evalCtx.LatestCompleted1mHigh is { } hi
+                    && evalCtx.LatestCompleted1mLow is { } lo
+                    && evalCtx.LatestCompleted1mClose is { } cl)
+                {
+                    platform.AutonomousExecution.OnBar(new BarQuote
+                    {
+                        BarUtc = barEnd,
+                        High = hi,
+                        Low = lo,
+                        Close = cl
+                    });
+                }
+
+                var autoSnap = platform.AutonomousExecution.GetSnapshot();
+                context.AutonomousExecution = new AutonomousExecutionInfo
+                {
+                    Mode = autoSnap.Mode.ToString(),
+                    ArmingState = autoSnap.ArmingState.ToString(),
+                    SelectedAccount = autoSnap.SelectedAccount,
+                    SelectedInstrument = autoSnap.SelectedInstrument,
+                    Quantity = autoSnap.Quantity,
+                    FrozenHashOk = autoSnap.FrozenHashOk,
+                    ProfileHash = autoSnap.ProfileHash,
+                    ConfigHash = autoSnap.ConfigHash,
+                    BridgeHealth = autoSnap.BridgeHealth,
+                    DataFreshness = autoSnap.DataFreshness,
+                    PositionState = autoSnap.PositionState,
+                    WorkingEntry = autoSnap.WorkingEntry,
+                    WorkingStop = autoSnap.WorkingStop,
+                    WorkingTarget = autoSnap.WorkingTarget,
+                    DailyPnl = autoSnap.DailyPnl,
+                    RemainingBotRisk = autoSnap.RemainingBotRisk,
+                    CompletedTrades = autoSnap.CompletedTrades,
+                    ConsecutiveLosses = autoSnap.ConsecutiveLosses,
+                    CutoffCountdown = autoSnap.CutoffCountdown,
+                    UseSessionCutoff = autoSnap.UseSessionCutoff,
+                    CutoffOverrideEligible = autoSnap.CutoffOverrideEligible,
+                    CutoffOverrideActive = autoSnap.CutoffOverrideActive,
+                    LastCommandId = autoSnap.LastCommandId,
+                    LastRejectionOrLockReason = autoSnap.LastRejectionOrLockReason,
+                    FeatureEnabled = autoSnap.FeatureEnabled,
+                    AllowedSimAccounts = platform.AutonomousExecution.Options.AllowedSimAccountNames.ToList(),
+                    AdapterKind = autoSnap.AdapterKind.ToString(),
+                    AdapterLabel = autoSnap.AdapterLabel,
+                    ProviderVerified = autoSnap.ProviderVerified,
+                    Allowlisted = autoSnap.Allowlisted,
+                    Reconciled = autoSnap.Reconciled,
+                    AutomationLocked = autoSnap.AutomationLocked,
+                    AuthoritativePosition = autoSnap.AuthoritativePosition,
+                    BridgePerformance = platform.LatestBridgePerformance,
+                    UpdatedAtUtc = autoSnap.UpdatedUtc
+                };
+            }
+            catch { /* never break live path */ }
+
+            if (!platform.FrozenScalperOnly && platform.RuntimeOptions.EnableExtendedAnalytics)
+                AttachEdgeSuggestions(platform, context.Opportunity);
+
+            // Frozen Scalper live debug — bar capture + per-bar evaluation funnel (no orders / no forward evidence).
+            try
+            {
+                var seriesRefs = (snapshot.Context?.Series ?? [])
+                    .Select(s => new SeriesDiagnosticsRef
+                    {
+                        SeriesKey = s.SeriesKey,
+                        InstrumentFullName = s.InstrumentFullName,
+                        Health = s.Health,
+                        LatestCompletedBarUtc = s.LatestCompletedBarUtc
+                            ?? (string.Equals(s.SeriesKey, "confirmation1m", StringComparison.OrdinalIgnoreCase)
+                                ? snapshot.Context?.LatestCompletedConfirmation1mEndUtc
+                                : string.Equals(s.SeriesKey, "primary1m", StringComparison.OrdinalIgnoreCase)
+                                    ? snapshot.Context?.LatestCompleted1mEndUtc
+                                    : null),
+                        Open = s.LatestCompletedOpen
+                            ?? (string.Equals(s.SeriesKey, "confirmation1m", StringComparison.OrdinalIgnoreCase)
+                                ? snapshot.Context?.LatestCompletedConfirmation1mOpen : null),
+                        High = s.LatestCompletedHigh
+                            ?? (string.Equals(s.SeriesKey, "confirmation1m", StringComparison.OrdinalIgnoreCase)
+                                ? snapshot.Context?.LatestCompletedConfirmation1mHigh
+                                : string.Equals(s.SeriesKey, "primary1m", StringComparison.OrdinalIgnoreCase)
+                                    ? snapshot.Context?.LatestCompleted1mHigh : null),
+                        Low = s.LatestCompletedLow
+                            ?? (string.Equals(s.SeriesKey, "confirmation1m", StringComparison.OrdinalIgnoreCase)
+                                ? snapshot.Context?.LatestCompletedConfirmation1mLow
+                                : string.Equals(s.SeriesKey, "primary1m", StringComparison.OrdinalIgnoreCase)
+                                    ? snapshot.Context?.LatestCompleted1mLow : null),
+                        Close = s.LatestCompletedClose
+                            ?? (string.Equals(s.SeriesKey, "confirmation1m", StringComparison.OrdinalIgnoreCase)
+                                ? snapshot.Context?.LatestCompletedConfirmation1mClose
+                                : string.Equals(s.SeriesKey, "primary1m", StringComparison.OrdinalIgnoreCase)
+                                    ? snapshot.Context?.LatestCompleted1mClose : null)
+                    })
+                    .ToList();
+                if (snapshot.Context?.LatestCompletedConfirmation1mEndUtc is not null
+                    && seriesRefs.All(s => !string.Equals(s.SeriesKey, "confirmation1m", StringComparison.OrdinalIgnoreCase)))
+                {
+                    seriesRefs.Add(new SeriesDiagnosticsRef
+                    {
+                        SeriesKey = "confirmation1m",
+                        InstrumentFullName = snapshot.Context.ConfirmationInstrument,
+                        Health = snapshot.Context.SeriesHealth?.ConfM1,
+                        LatestCompletedBarUtc = snapshot.Context.LatestCompletedConfirmation1mEndUtc,
+                        Open = snapshot.Context.LatestCompletedConfirmation1mOpen,
+                        High = snapshot.Context.LatestCompletedConfirmation1mHigh,
+                        Low = snapshot.Context.LatestCompletedConfirmation1mLow,
+                        Close = snapshot.Context.LatestCompletedConfirmation1mClose
+                    });
+                }
+                platform.FrozenLiveDebug.Observe(
+                    opportunitySnap,
+                    evalCtx,
+                    snapshot.Market.Instrument,
+                    dataHealthy: !dataStale,
+                    connectionState: dataStale ? "stale" : "live",
+                    runtimeConfigHash: oppConfig.ComputeConfigurationHash(),
+                    series: seriesRefs);
+            }
+            catch
+            {
+                /* never break live path for frozen-live-debug */
+            }
+
+            // Forward Proof — disabled unless explicitly enabled outside FrozenScalperOnly.
+            if (platform.ForwardProof is not null
+                && (platform.RuntimeOptions.EnableForwardSelectiveTracker
+                    || platform.RuntimeOptions.EnableForwardIntradayTracker)
+                && !platform.FrozenScalperOnly)
+            {
+                try
+                {
+                    platform.ForwardProof.Observe(
+                        opportunitySnap,
+                        snapshot.Market.Instrument ?? "MNQ",
+                        dataHealthy: !dataStale,
+                        bridgeLive: !dataStale,
+                        feedLatency: null,
+                        buildHash: ForwardProofConstants.SchemaVersion);
+                }
+                catch { /* never break live path */ }
+            }
+
+            if (platform.LiveResearch is not null
+                && platform.RuntimeOptions.EnableResearchOpportunityTracker
+                && !platform.FrozenScalperOnly)
+            {
+                try
+                {
+                    platform.LiveResearch.Observe(
+                        opportunitySnap,
+                        snapshot.Market.Instrument ?? "MNQ",
+                        dataHealthy: !dataStale,
+                        buildHash: LiveResearchOpportunityConstants.SchemaVersion);
+                }
+                catch { /* never break live path */ }
+            }
+
+            if (platform.OrderFlowRecorder is not null
+                && platform.RuntimeOptions.EnableOrderFlowRecorder
+                && !platform.FrozenScalperOnly)
+            {
+                try
+                {
+                    var canon = snapshot.Market.Instrument ?? "MNQ";
+                    platform.OrderFlowRecorder.ObserveTopOfBook(
+                        sourceInstrument: canon,
+                        canonical: canon.Contains("MES", StringComparison.OrdinalIgnoreCase) ? "MES" : "MNQ",
+                        contractMonth: null,
+                        bid: snapshot.Market.Bid,
+                        ask: snapshot.Market.Ask,
+                        last: snapshot.Market.Last,
+                        lastTradeVolume: snapshot.Market.LastTradeVolume,
+                        marketDataUtc: snapshot.Market.MarketDataTimeUtc,
+                        dataHealthy: !dataStale);
+                }
+                catch { /* never break live path */ }
+            }
+
+            if (platform.ActiveScalperRecorder is not null
+                && platform.ActiveScalperEngine is not null
+                && platform.RuntimeOptions.EnableActiveScalper
+                && !platform.FrozenScalperOnly)
+            {
+                try
+                {
+                    var recv = DateTimeOffset.UtcNow;
+                    var inst = snapshot.Market.Instrument ?? "MNQ";
+                    platform.ActiveScalperRecorder.ObserveQuote(new ActiveScalperQuoteEvent
+                    {
+                        Instrument = inst,
+                        BidPrice = snapshot.Market.Bid,
+                        AskPrice = snapshot.Market.Ask,
+                        BidSize = snapshot.Market.BidSize,
+                        AskSize = snapshot.Market.AskSize,
+                        ReceiveTimestampUtc = recv,
+                        SourceTimestampUtc = snapshot.Market.MarketDataTimeUtc,
+                        SequenceNumber = snapshot.Sequence
+                    });
+                    platform.ActiveScalperEngine.OnQuote(new ActiveScalperQuoteEvent
+                    {
+                        Instrument = inst,
+                        BidPrice = snapshot.Market.Bid,
+                        AskPrice = snapshot.Market.Ask,
+                        BidSize = snapshot.Market.BidSize,
+                        AskSize = snapshot.Market.AskSize,
+                        ReceiveTimestampUtc = recv,
+                        SourceTimestampUtc = snapshot.Market.MarketDataTimeUtc,
+                        SequenceNumber = snapshot.Sequence
+                    });
+                    if (snapshot.Market.Last is not null && snapshot.Market.LastTradeVolume is > 0)
+                    {
+                        var tr = new ActiveScalperTradeEvent
+                        {
+                            Instrument = inst,
+                            LastPrice = snapshot.Market.Last.Value,
+                            TradeSize = snapshot.Market.LastTradeVolume.Value,
+                            ExchangeTimestampUtc = snapshot.Market.MarketDataTimeUtc,
+                            ReceiveTimestampUtc = recv,
+                            LocalSequence = snapshot.Sequence,
+                            Side = TradeSideKind.Unknown
+                        };
+                        platform.ActiveScalperRecorder.ObserveTrade(tr);
+                        platform.ActiveScalperEngine.OnTrade(tr);
+                    }
+                }
+                catch { /* never break live path */ }
+            }
+
+            var best = opportunitySnap.Best;
+            var focus = opportunitySnap.ObservedFocus ?? best;
+            if (focus is { Status: OpportunityStatus.ReadyCandidate or OpportunityStatus.TriggerPending or OpportunityStatus.Building })
+                context.CandidateObserved = true;
+            if (best?.Levels.StopReference is not null && best.Levels.TriggerPrice is not null)
+                context.StopDistancePoints ??= Math.Abs(best.Levels.TriggerPrice.Value - best.Levels.StopReference.Value);
+
+            context.TechnicalEvidence =
+            [
+                ..(focus?.CompletedConditions.Select(c => "pass:" + c) ?? []),
+                ..(focus?.MissingConditions.Select(c => "missing:" + c) ?? []),
+                ..(focus?.BlockingReasons.Select(c => "blocker:" + c) ?? []),
+                ..(focus?.Score.Lines.Select(l => $"score:{l.Category}={l.Earned}/{l.Max}") ?? []),
+                OpportunityScoreBreakdown.Disclaimer
+            ];
+        }
+
         var risk = platform.EvaluateRisk(
             snapshot.Market.Instrument,
             context.StopDistancePoints,
@@ -599,7 +1440,8 @@ public static class SnapshotDecisionEnricher
             return;
         }
 
-        // Evaluate candidate hypothesis from published context metrics (no hidden scores).
+        // Legacy TCP pullback still runs as technical evidence supplement when opportunity is empty.
+        if (opportunitySnap?.Best is null)
         {
             var direction15 = MapDirection(snapshot.Market.Direction);
             var confirmationDirection = MapDirection(snapshot.Market.Direction);
@@ -651,24 +1493,38 @@ public static class SnapshotDecisionEnricher
             guidanceActivated: guidanceAllowed,
             validationStatus: validationStatus);
 
-        // Prefer bridge headline when it already expresses loading/unavailable and Host agrees.
-        if (!string.IsNullOrWhiteSpace(snapshot.Decision.Headline)
-            && (snapshot.Decision.Headline.Contains("DATA LOADING", StringComparison.OrdinalIgnoreCase)
-                || snapshot.Decision.Headline.Contains("ANALYTICS UNAVAILABLE", StringComparison.OrdinalIgnoreCase)
-                || snapshot.Decision.Headline.Contains("CONTEXT ACTIVE", StringComparison.OrdinalIgnoreCase)
-                || snapshot.Decision.Headline.Contains("CANDIDATE", StringComparison.OrdinalIgnoreCase))
-            && decision.State is not LiveDecisionState.SetupEligible
-            && decision.State is not LiveDecisionState.Stale
-            && decision.State is not LiveDecisionState.Offline)
+        snapshot.Decision.State = decision.ProtocolDecisionState;
+        // Overlay opportunity primary label only when core gates already allow a trade-context state.
+        // Do not replace DATA LOADING / ANALYTICS UNAVAILABLE / STALE / OFFLINE / SETUP ELIGIBLE.
+        if (opportunitySnap is not null
+            && decision.State is LiveDecisionState.ContextActive
+                or LiveDecisionState.Wait
+                or LiveDecisionState.CandidateObserved)
         {
-            // Keep Host-computed state machine as source of truth for safety gates.
+            snapshot.Decision.Headline = opportunitySnap.PrimaryStatusLabel;
+            var focus = opportunitySnap.Best ?? opportunitySnap.ObservedFocus;
+            snapshot.Decision.Explanation =
+                opportunitySnap.Decision?.WhyNoTrade is { Length: > 0 } why
+                    ? why
+                    : focus?.Explanation
+                      ?? "No research-supported opportunity ranked from the current completed-bar context.";
+            snapshot.Decision.WhatToWaitFor =
+                opportunitySnap.Decision?.WaitingMissing is { Count: > 0 } missing
+                    ? missing
+                    : focus?.MissingConditions ?? decision.WhatIsMissing;
+            if (focus?.BlockingReasons is { Count: > 0 })
+                snapshot.Decision.Blockers = focus.BlockingReasons;
+            else
+                snapshot.Decision.Blockers = decision.Blockers.Count > 0 ? decision.Blockers : blockers;
+        }
+        else
+        {
+            snapshot.Decision.Headline = decision.Headline;
+            snapshot.Decision.Explanation = decision.Explanation;
+            snapshot.Decision.WhatToWaitFor = decision.WhatIsMissing;
+            snapshot.Decision.Blockers = decision.Blockers.Count > 0 ? decision.Blockers : blockers;
         }
 
-        snapshot.Decision.State = decision.ProtocolDecisionState;
-        snapshot.Decision.Headline = decision.Headline;
-        snapshot.Decision.Explanation = decision.Explanation;
-        snapshot.Decision.WhatToWaitFor = decision.WhatIsMissing;
-        snapshot.Decision.Blockers = decision.Blockers.Count > 0 ? decision.Blockers : blockers;
         context.LiveDecisionState = decision.State.ToString();
         if (context.TechnicalEvidence is null || context.TechnicalEvidence.Count == 0)
             context.TechnicalEvidence = decision.TechnicalEvidence;
@@ -706,4 +1562,62 @@ public static class SnapshotDecisionEnricher
             "mixed" => ConfirmationAgreement.Mixed,
             _ => ConfirmationAgreement.Unavailable
         };
+
+    private static void AttachEdgeSuggestions(PlatformServices platform, OpportunityContextInfo? opportunity)
+    {
+        if (opportunity?.Decision is null) return;
+        var learning = platform.Opportunity.Learning;
+        if (learning is null) return;
+        try
+        {
+            var suggestions = EdgeDiscovery.Discover(learning.ReadAll(), "VwapReclaim")
+                .Take(5)
+                .Select(s => s.Suggestion)
+                .ToList();
+            if (suggestions.Count > 0)
+                opportunity.Decision.EdgeSuggestions = suggestions;
+        }
+        catch
+        {
+            // Learning/edge discovery is advisory — never break live enrichment.
+        }
+    }
+
+    private static ResearchIntelligenceSummaryInfo BuildResearchSummary(ResearchStore store)
+    {
+        var all = store.GetAll();
+        var metrics = ResearchAggregator.Aggregate(all);
+        var cohorts = ResearchAggregator.ByPatternDirection(all);
+        string? range = null;
+        if (all.Count > 0)
+        {
+            var min = all.Min(c => c.CreatedUtc);
+            var max = all.Max(c => c.CreatedUtc);
+            range = $"{min:yyyy-MM-dd} – {max:yyyy-MM-dd}";
+        }
+
+        return new ResearchIntelligenceSummaryInfo
+        {
+            RecordedCandidates = metrics.CandidateCount,
+            HypotheticalFills = metrics.FillCount,
+            ResolvedOutcomes = metrics.ResolvedCount,
+            AmbiguousOutcomes = metrics.AmbiguousCount,
+            InvalidRecords = metrics.InvalidCount,
+            DateRange = range,
+            SampleStatus = metrics.SampleStatus.ToString(),
+            Disclaimer = metrics.Disclaimer,
+            PatternSummaries = cohorts.Take(24).Select(c => new ResearchPatternSummaryInfo
+            {
+                PatternId = c.Key.PatternId,
+                Direction = c.Key.Direction,
+                Candidates = c.Metrics.CandidateCount,
+                Fills = c.Metrics.FillCount,
+                AverageR = c.Metrics.AverageR,
+                MedianR = c.Metrics.MedianR,
+                Target1Rate = c.Metrics.Target1HitRate,
+                StopRate = c.Metrics.StopHitRate,
+                SampleStatus = c.Metrics.SampleStatus.ToString()
+            }).ToList()
+        };
+    }
 }
