@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><title>MBEdgeGuard Research sealed-77753945ec9e</title>
+<style>
+body{font-family:Segoe UI,sans-serif;margin:2rem;color:#1a1a1a;background:#f4f4f2}
+h1,h2{font-weight:600}
+.banner{background:#3b2f16;color:#f5e6c8;padding:1rem 1.25rem;border-radius:4px;margin-bottom:1.5rem}
+.banner strong{display:block;font-size:1.25rem}
+.warn{color:#7a4a00;font-weight:600}
+.muted{color:#555}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92rem}
+th,td{border:1px solid #ccc;padding:.4rem .55rem;text-align:left}
+th{background:#ebe8e0}
+</style></head><body>
+<div class="banner">
+  <strong>PRELIMINARY PIPELINE RUN</strong>
+  <strong>INSUFFICIENT DATASET BREADTH</strong>
+  <span>Sessions=158 · Range=2024-01-01 – 2026-07-14 · Fill sample=EstablishedByCount · Dataset breadth=Developing</span>
+</div>
+<h1>1. Executive warning</h1>
+<p><strong>Hypothetical research results do not represent live trading performance.</strong></p>
+<p class="warn">This report does not claim profitability or a validated strategy. Small or short-window samples are not proven edges.</p>
+
+<h2>2. Data coverage and sufficiency</h2>
+<ul>
+<li>Data Source: <strong>Databento</strong></li>
+<li>Dataset Coverage: first=2024-01-01 23:00:00Z · last=2026-07-14 00:15:00Z</li>
+               <li>Bar count=895181 · Missing minute gaps=36470 · Invalid OHLC=0</li>
+               <li>Cache version=databento-cache-1.0.0 · Download timestamp=2026-07-14 08:17:23Z</li>
+               <li>Continuity: Continuous symbology (stype_in=continuous). Underlying tradable mapping recorded when present; never fabricated.</li>
+               <li>Underlying mapping: Underlying tradable contract mapping not supplied by this CSV slice; continuous symbol used as-is (not fabricated).</li>
+<li>MNQ bars=895181 · MES bars=894926</li>
+<li>Fill sample: <strong>EstablishedByCount</strong> (fills=16994)</li>
+<li>Dataset breadth: <strong>Developing</strong> — Developing: sessions=158; contracts=1; alignment=100.0%</li>
+</ul>
+
+<h2>3. Data quality and MES alignment</h2>
+<p>Aligned 100.0% · Exact 894921 · Missing 0 · Future rejected 0</p>
+
+<h2>4. Candidate density and deduplication</h2>
+<p>Candidate records=30323 · Unique fingerprints=28499 ·
+Avg evals/structure=179191 · Max repeats=179191</p>
+
+<h2>5. Aggregate pattern summary</h2>
+<table><tr><th>Pattern</th><th>Dir</th><th>Cands</th><th>Unique struct</th><th>Fills</th><th>Gross Exp R</th><th>Net Exp R</th><th>Fill sample</th><th>Breadth</th></tr>
+<tr><td>CompressionExpansion</td><td>Long</td><td>2159</td><td>1832</td><td>693</td><td>0.136</td><td>-0.037</td><td>EstablishedByCount</td><td>Developing</td></tr><tr><td>CompressionExpansion</td><td>Short</td><td>1536</td><td>1311</td><td>486</td><td>0.138</td><td>-0.033</td><td>EstablishedByCount</td><td>Developing</td></tr><tr><td>FailedBreakoutReversal</td><td>Long</td><td>3982</td><td>3951</td><td>2413</td><td>0.42</td><td>-0.128</td><td>EstablishedByCount</td><td>Developing</td></tr><tr><td>FailedBreakoutReversal</td><td>Short</td><td>4194</td><td>4153</td><td>2146</td><td>0.281</td><td>-0.252</td><td>EstablishedByCount</td><td>Developing</td></tr><tr><td>RangeBreakoutRetest</td><td>Long</td><td>480</td><td>479</td><td>0</td><td>n/a</td><td>n/a</td><td>InsufficientByCount</td><td>Developing</td></tr><tr><td>RangeBreakoutRetest</td><td>Short</td><td>365</td><td>364</td><td>0</td><td>n/a</td><td>n/a</td><td>InsufficientByCount</td><td>Developing</td></tr><tr><td>TrendPullbackContinuation</td><td>Long</td><td>653</td><td>636</td><td>0</td><td>n/a</td><td>n/a</td><td>InsufficientByCount</td><td>Developing</td></tr><tr><td>TrendPullbackContinuation</td><td>Short</td><td>235</td><td>231</td><td>0</td><td>n/a</td><td>n/a</td><td>InsufficientByCount</td><td>Developing</td></tr><tr><td>VwapReclaim</td><td>Long</td><td>5114</td><td>4444</td><td>4598</td><td>0.301</td><td>0.129</td><td>EstablishedByCount</td><td>Developing</td></tr><tr><td>VwapReclaim</td><td>Short</td><td>3685</td><td>3225</td><td>3016</td><td>0.272</td><td>0.103</td><td>EstablishedByCount</td><td>Developing</td></tr><tr><td>VwapRejection</td><td>Long</td><td>3951</td><td>3929</td><td>1863</td><td>0.047</td><td>-0.218</td><td>EstablishedByCount</td><td>Developing</td></tr><tr><td>VwapRejection</td><td>Short</td><td>3969</td><td>3944</td><td>1779</td><td>-0.006</td><td>-0.287</td><td>EstablishedByCount</td><td>Developing</td></tr>
+</table>
+
+<h2>6. Long versus Short</h2>
+<p class="muted">See pattern table rows for Long and Short separately. Opposite directions never share structure keys.</p>
+
+<h2>7. Gross versus Net results</h2>
+<ul>
+<li>Gross Avg R=0.239 · Net Avg R=-0.053</li>
+<li>Gross Expectancy R=0.239 · Net Expectancy R=-0.053</li>
+<li>Slippage=1 tick(s) (0.25 pts) baked into fill price</li>
+<li>Commission=$5.0 <em>round-trip per contract</em>, converted to R via riskPoints × point value (MNQ $2/pt, NQ $20/pt)</li>
+<li>IndependentSignal Net Exp R is <strong>not</strong> an executable equity curve without exposure constraints.</li>
+</ul>
+
+<h2>8. Train / Validation / Untouched Test</h2>
+
+<ul>
+<li>Train: fills=129 GrossExpR=0.09 NetExpR=-0.174 · Fill sample=DevelopingByCount · Dataset breadth=<strong>Developing</strong></li>
+<li>Validation: fills=0 GrossExpR=n/a NetExpR=n/a · Fill sample=InsufficientByCount · Dataset breadth=<strong>Developing</strong></li>
+<li>Untouched Test: fills=16865 GrossExpR=0.24 NetExpR=-0.052 · Fill sample=EstablishedByCount · Dataset breadth=Developing</li>
+</ul>
+
+<h2>9. Ambiguity sensitivity</h2>
+
+<p>Ambiguous fills=659 (3.9% of fills)</p>
+<ul>
+<li>Net Exp StopFirst=-0.053</li>
+<li>Net Exp TargetFirst=0.026</li>
+<li>Net Exp ExcludeAmbiguous=0.012</li>
+</ul>
+
+<h2>10. Overlap / exposure sensitivity</h2>
+<ul>
+<li>IndependentSignal: fills=16994 maxConcurrent=20 NetExpR=-0.053 — IndependentSignal counts overlapping hypothetical fills separately and is not an executable equity curve.</li>
+<li>OnePositionPerInstrument: fills=11002 NetExpR=-0.002</li>
+<li>BestRankedOnly: fills=11002 NetExpR=-0.002</li>
+<li>Opposite-dir same timestamp=257 · multi-pattern same timestamp=843</li>
+</ul>
+
+<h2>11. MFE / MAE (points and R)</h2>
+<p>Avg MFE pts=8.874 · Avg MAE pts=8.992 · Avg MFE R=0.874 · Avg MAE R=0.916 · Median MFE R=0.465 · Median MAE R=0.528</p>
+
+<h2>12. Drawdown and streaks</h2>
+<p>Gross Max DD R=24.518 · Net Max DD R=914.029 · Max losing streak=15 · Max winning streak=60</p>
+
+<h2>13–14. Time-of-day / session cohorts</h2>
+<p class="muted">Detailed session/condition slices are in cohort-summary.json. Primary decision table is pattern/direction above.</p>
+
+<h2>15. Configuration and versions</h2>
+<p>Fingerprint=39b43af777e943772e03a330 · Config=8642781541a42b02 · Fill model=ConfirmationClose · Ambiguity=StopFirst ·
+Feature=backfill-features-1.0.0 · Walk-forward rolling=0 anchored=0</p>
+
+<h2>16. Known limitations</h2>
+<ul>
+<li>Bar-based VWAP ≠ tick Order Flow VWAP</li>
+<li>Same-bar stop/target sequence may be unknowable on 1m data</li>
+<li>News calendar not applied in offline research runs</li>
+<li>IndependentSignal expectancy is not a realistic portfolio equity curve</li>
+</ul>
+
+<h2>17. Validation eligibility</h2>
+<ul>
+<li>□ Minimum dataset breadth</li>
+<li>□ Positive after costs (hypothetical)</li>
+<li>□ Positive sealed out-of-sample</li>
+<li>□ Acceptable drawdown</li>
+<li>□ Parameter stability</li>
+<li>□ No major data-quality issue</li>
+<li>□ Exact config binding</li>
+<li>□ Human approval</li>
+</ul>
+<p>Passing this checklist does not auto-validate. Human import/approval remains required.</p>
+
+<h2>18. Disclaimer</h2>
+<p><strong>Hypothetical research results do not represent live trading performance.</strong> No profitability claim. No validated strategy claim.</p>
+</body></html>

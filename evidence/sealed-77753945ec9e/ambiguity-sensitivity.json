@@ -1,0 +1,74 @@
+{
+  "PercentFillsAmbiguous": 3.877839237377898,
+  "NetExpectancyStopFirst": -0.05316171047017244,
+  "NetExpectancyTargetFirst": 0.02610811416258417,
+  "NetExpectancyExcludeAmbiguous": 0.01218360139374651,
+  "MateriallySensitive": false,
+  "Warning": "",
+  "ByPattern": [
+    {
+      "PatternId": "FailedBreakoutReversal",
+      "Direction": "Long",
+      "AmbiguousFills": 363,
+      "NetExpectancyStopFirst": -0.12839386687238785,
+      "NetExpectancyTargetFirst": 0.179108706205859,
+      "NetExpectancyExcludeAmbiguous": 0.15400099011858956
+    },
+    {
+      "PatternId": "FailedBreakoutReversal",
+      "Direction": "Short",
+      "AmbiguousFills": 279,
+      "NetExpectancyStopFirst": -0.2516481559511696,
+      "NetExpectancyTargetFirst": 0.011352839502674768,
+      "NetExpectancyExcludeAmbiguous": -0.04516534189669096
+    },
+    {
+      "PatternId": "VwapRejection",
+      "Direction": "Short",
+      "AmbiguousFills": 10,
+      "NetExpectancyStopFirst": -0.287090910478331,
+      "NetExpectancyTargetFirst": -0.27219790047607606,
+      "NetExpectancyExcludeAmbiguous": -0.28140510119829
+    },
+    {
+      "PatternId": "VwapRejection",
+      "Direction": "Long",
+      "AmbiguousFills": 3,
+      "NetExpectancyStopFirst": -0.21764353300815628,
+      "NetExpectancyTargetFirst": -0.21373229761875734,
+      "NetExpectancyExcludeAmbiguous": -0.21607097071032924
+    },
+    {
+      "PatternId": "VwapReclaim",
+      "Direction": "Long",
+      "AmbiguousFills": 2,
+      "NetExpectancyStopFirst": 0.1289325773784607,
+      "NetExpectancyTargetFirst": 0.12969669114349336,
+      "NetExpectancyExcludeAmbiguous": 0.12950203658122356
+    },
+    {
+      "PatternId": "VwapReclaim",
+      "Direction": "Short",
+      "AmbiguousFills": 1,
+      "NetExpectancyStopFirst": 0.10336544811236069,
+      "NetExpectancyTargetFirst": 0.10384151448000582,
+      "NetExpectancyExcludeAmbiguous": 0.10379711103270818
+    },
+    {
+      "PatternId": "CompressionExpansion",
+      "Direction": "Long",
+      "AmbiguousFills": 1,
+      "NetExpectancyStopFirst": -0.03722272664334023,
+      "NetExpectancyTargetFirst": -0.03436984475820027,
+      "NetExpectancyExcludeAmbiguous": -0.035607316062427084
+    },
+    {
+      "PatternId": "CompressionExpansion",
+      "Direction": "Short",
+      "AmbiguousFills": 0,
+      "NetExpectancyStopFirst": -0.03325301499974807,
+      "NetExpectancyTargetFirst": -0.03325301499974807,
+      "NetExpectancyExcludeAmbiguous": -0.03325301499974807
+    }
+  ]
+}

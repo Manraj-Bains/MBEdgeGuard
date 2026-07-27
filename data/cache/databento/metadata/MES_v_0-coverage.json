@@ -1,0 +1,19 @@
+{
+  "Symbol": "MES.v.0",
+  "DataSource": "Databento",
+  "FirstBarUtc": "2024-01-01T23:00:00+00:00",
+  "LastBarUtc": "2026-07-14T00:15:00+00:00",
+  "BarCount": 894926,
+  "DuplicateCount": 0,
+  "MissingMinuteGaps": 36725,
+  "InvalidOhlcCount": 0,
+  "Timezone": "UTC",
+  "TimestampMode": "close-time",
+  "ContinuityNote": "Continuous symbology (stype_in=continuous). Underlying tradable mapping recorded when present; never fabricated.",
+  "UnderlyingMappingStatus": "Underlying tradable contract mapping not supplied by this CSV slice; continuous symbol used as-is (not fabricated).",
+  "CacheVersion": "databento-cache-1.0.0",
+  "DownloadedUtc": "2026-07-14T08:17:23.4550265+00:00",
+  "Warnings": [
+    "Detected 36725 intra-session missing minute slots (futures session gaps expected)."
+  ]
+}

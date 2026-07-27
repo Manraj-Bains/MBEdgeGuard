@@ -1,0 +1,7 @@
+patternId,barsScanned,observations,watchingOrBuilding,readyCandidate,triggerPending,persisted,fills,resolvedOutcomes,rejectedSession,rejectedRisk,rejectedRewardToRisk,rejectedDirectionOrMes,rejectedOther,blocked,defectNote
+CompressionExpansion,179191,358382,25374,4069,24858,7364,1179,1179,0,250940,0,9655,68344,0,""
+FailedBreakoutReversal,179191,358382,10870,5199,10870,10769,4560,4559,0,259091,6434,5338,71450,0,""
+RangeBreakoutRetest,179191,358382,48595,0,11535,845,0,0,0,250940,0,9655,49192,0,"Candidates persisted but zero fills — fill model / levels incomplete."
+TrendPullbackContinuation,179191,358382,51811,0,2030,888,0,0,0,267800,3508,12555,22708,0,"Candidates persisted but zero fills — fill model / levels incomplete."
+VwapReclaim,179191,358382,14326,28631,12589,12756,7614,7614,0,244808,0,12858,57759,0,""
+VwapRejection,179191,358382,24669,10167,15930,13617,3642,3642,0,284172,5694,0,33680,0,""

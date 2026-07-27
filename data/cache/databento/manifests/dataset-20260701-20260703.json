@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "databento-dataset-1.0.0",
+  "dataSource": "Databento",
+  "dataset": "GLBX.MDP3",
+  "schema": "ohlcv-1m",
+  "stypeIn": "continuous",
+  "primarySymbol": "MNQ.v.0",
+  "confirmationSymbol": "MES.v.0",
+  "start": "2026-07-01",
+  "end": "2026-07-03",
+  "downloadedUtc": "2026-07-14T07:39:45.4935707+00:00",
+  "primary": {
+    "Symbol": "MNQ.v.0",
+    "DataSource": "Databento",
+    "FirstBarUtc": "2026-07-01T00:00:00+00:00",
+    "LastBarUtc": "2026-07-03T16:59:00+00:00",
+    "BarCount": 3780,
+    "DuplicateCount": 0,
+    "MissingMinuteGaps": 120,
+    "InvalidOhlcCount": 0,
+    "Timezone": "UTC",
+    "TimestampMode": "close-time",
+    "ContinuityNote": "Continuous symbology (stype_in=continuous). Underlying tradable mapping recorded when present; never fabricated.",
+    "UnderlyingMappingStatus": "Underlying tradable contract mapping not supplied by this CSV slice; continuous symbol used as-is (not fabricated).",
+    "CacheVersion": "databento-cache-1.0.0",
+    "DownloadedUtc": "2026-07-14T07:39:45.4607092+00:00",
+    "Warnings": [
+      "Detected 120 intra-session missing minute slots (futures session gaps expected)."
+    ]
+  },
+  "confirmation": {
+    "Symbol": "MES.v.0",
+    "DataSource": "Databento",
+    "FirstBarUtc": "2026-07-01T00:00:00+00:00",
+    "LastBarUtc": "2026-07-03T16:59:00+00:00",
+    "BarCount": 3780,
+    "DuplicateCount": 0,
+    "MissingMinuteGaps": 120,
+    "InvalidOhlcCount": 0,
+    "Timezone": "UTC",
+    "TimestampMode": "close-time",
+    "ContinuityNote": "Continuous symbology (stype_in=continuous). Underlying tradable mapping recorded when present; never fabricated.",
+    "UnderlyingMappingStatus": "Underlying tradable contract mapping not supplied by this CSV slice; continuous symbol used as-is (not fabricated).",
+    "CacheVersion": "databento-cache-1.0.0",
+    "DownloadedUtc": "2026-07-14T07:39:45.4613791+00:00",
+    "Warnings": [
+      "Detected 120 intra-session missing minute slots (futures session gaps expected)."
+    ]
+  },
+  "primaryNormalizedPath": "C:\\Users\\manra\\OneDrive\\Desktop\\MBEdgeGuard\\data\\cache\\databento\\normalized\\MNQ_v_0-1m-continuous.csv",
+  "confirmationNormalizedPath": "C:\\Users\\manra\\OneDrive\\Desktop\\MBEdgeGuard\\data\\cache\\databento\\normalized\\MES_v_0-1m-continuous.csv",
+  "note": "Continuous futures prices are unadjusted active-contract prices from Databento; rollover mapping is not fabricated."
+}

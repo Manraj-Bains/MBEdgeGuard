@@ -1,0 +1,35 @@
+{
+  "independentSignal": {
+    "Mode": 0,
+    "ConcurrentFillsCounted": 16994,
+    "MaxConcurrentPositions": 20,
+    "AverageConcurrentPositions": 1.9087324938213488,
+    "OppositeDirectionSameTimestamp": 257,
+    "MultiPatternSameTimestamp": 843,
+    "OverlappingHoldingWindows": 15443,
+    "NetExpectancyR": -0.05316171047017268,
+    "Disclosure": "IndependentSignal counts overlapping hypothetical fills separately and is not an executable equity curve."
+  },
+  "onePositionPerInstrument": {
+    "Mode": 1,
+    "ConcurrentFillsCounted": 11002,
+    "MaxConcurrentPositions": 1,
+    "AverageConcurrentPositions": 1,
+    "OppositeDirectionSameTimestamp": 0,
+    "MultiPatternSameTimestamp": 0,
+    "OverlappingHoldingWindows": 0,
+    "NetExpectancyR": -0.0020001617455489822,
+    "Disclosure": "Exposure mode OnePositionPerInstrument restricts concurrent fills."
+  },
+  "bestRankedOnly": {
+    "Mode": 2,
+    "ConcurrentFillsCounted": 11002,
+    "MaxConcurrentPositions": 1,
+    "AverageConcurrentPositions": 1,
+    "OppositeDirectionSameTimestamp": 0,
+    "MultiPatternSameTimestamp": 0,
+    "OverlappingHoldingWindows": 0,
+    "NetExpectancyR": -0.0020001617455489822,
+    "Disclosure": "Exposure mode BestRankedOnly restricts concurrent fills."
+  }
+}

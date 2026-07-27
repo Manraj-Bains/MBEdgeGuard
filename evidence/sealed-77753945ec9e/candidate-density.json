@@ -1,0 +1,56 @@
+{
+  "RawEvaluationMatches": 2150292,
+  "UniqueStructureFingerprints": 28499,
+  "CandidateRecords": 30323,
+  "ReadyCandidates": 16995,
+  "Fills": 16994,
+  "CandidatesPerSession": 191.91772151898735,
+  "UniqueStructuresPerSession": 180.373417721519,
+  "AverageRepeatedEvaluationsPerStructure": 179191,
+  "MedianRepeatedEvaluationsPerStructure": 179191,
+  "MaxRepeatedEvaluationsForOneStructure": 179191,
+  "ByPattern": [
+    {
+      "PatternId": "VwapReclaim",
+      "CandidateRecords": 8799,
+      "UniqueFingerprints": 7669,
+      "Fills": 7614,
+      "AvgRecordsPerFingerprint": 1.1473464597731124
+    },
+    {
+      "PatternId": "FailedBreakoutReversal",
+      "CandidateRecords": 8176,
+      "UniqueFingerprints": 8104,
+      "Fills": 4559,
+      "AvgRecordsPerFingerprint": 1.0088845014807502
+    },
+    {
+      "PatternId": "VwapRejection",
+      "CandidateRecords": 7920,
+      "UniqueFingerprints": 7873,
+      "Fills": 3642,
+      "AvgRecordsPerFingerprint": 1.005969770100343
+    },
+    {
+      "PatternId": "CompressionExpansion",
+      "CandidateRecords": 3695,
+      "UniqueFingerprints": 3143,
+      "Fills": 1179,
+      "AvgRecordsPerFingerprint": 1.1756283805281578
+    },
+    {
+      "PatternId": "TrendPullbackContinuation",
+      "CandidateRecords": 888,
+      "UniqueFingerprints": 867,
+      "Fills": 0,
+      "AvgRecordsPerFingerprint": 1.0242214532871972
+    },
+    {
+      "PatternId": "RangeBreakoutRetest",
+      "CandidateRecords": 845,
+      "UniqueFingerprints": 843,
+      "Fills": 0,
+      "AvgRecordsPerFingerprint": 1.0023724792408066
+    }
+  ]
+}

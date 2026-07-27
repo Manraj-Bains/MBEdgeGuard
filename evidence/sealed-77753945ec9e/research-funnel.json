@@ -1,0 +1,21 @@
+{
+  "barsScanned": 179191,
+  "vwapReclaimObservations": 358382,
+  "watchingOrBuilding": 175645,
+  "rejectedRewardToRisk": 15636,
+  "rejectedMaxRisk": 1556393,
+  "rejectedDirectionOrMes": 50189,
+  "rejectedOther": 304363,
+  "passedStructureFilters": 125878,
+  "readyCandidates": 48066,
+  "triggerPending": 77812,
+  "generatedCandidatesPersisted": 46239,
+  "fillsOpened": 16995,
+  "statusCounts": {
+    "ReadyCandidate": 48066,
+    "TriggerPending": 77812,
+    "Building": 91814,
+    "Rejected": 1926581,
+    "Watching": 6019
+  }
+}

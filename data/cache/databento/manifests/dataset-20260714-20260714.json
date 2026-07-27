@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "databento-dataset-1.2.0",
+  "dataSource": "Databento",
+  "dataset": "GLBX.MDP3",
+  "schema": "ohlcv-1m",
+  "stypeIn": "continuous",
+  "encoding": "csv",
+  "compression": "none",
+  "primarySymbol": "MNQ.v.0",
+  "confirmationSymbol": "MES.v.0",
+  "actualRequestedSymbols": [
+    "MNQ.v.0",
+    "MES.v.0"
+  ],
+  "start": "2026-07-14",
+  "end": "2026-07-14",
+  "requestedStartUtc": "2026-07-14 00:00:00Z \u2192 2026-07-15 00:00:00Z",
+  "requestedEndExclusiveUtc": "2026-07-15 00:00:00Z",
+  "effectiveStartUtc": "2026-07-14 00:00:00Z",
+  "effectiveEndExclusiveUtc": "2026-07-14 00:15:47Z",
+  "clippedToAvailable": true,
+  "availabilityStartUtc": "2010-06-06 00:00:00Z",
+  "availabilityEndUtc": "2026-07-14 00:15:47Z",
+  "downloadedUtc": "2026-07-14T08:17:24.636962+00:00",
+  "primary": {
+    "Symbol": "MNQ.v.0",
+    "DataSource": "Databento",
+    "FirstBarUtc": "2024-01-01T23:00:00+00:00",
+    "LastBarUtc": "2026-07-14T00:15:00+00:00",
+    "BarCount": 895181,
+    "DuplicateCount": 0,
+    "MissingMinuteGaps": 36470,
+    "InvalidOhlcCount": 0,
+    "Timezone": "UTC",
+    "TimestampMode": "close-time",
+    "ContinuityNote": "Continuous symbology (stype_in=continuous). Underlying tradable mapping recorded when present; never fabricated.",
+    "UnderlyingMappingStatus": "Underlying tradable contract mapping not supplied by this CSV slice; continuous symbol used as-is (not fabricated).",
+    "CacheVersion": "databento-cache-1.0.0",
+    "DownloadedUtc": "2026-07-14T08:17:23.4097781+00:00",
+    "Warnings": [
+      "Detected 36470 intra-session missing minute slots (futures session gaps expected)."
+    ]
+  },
+  "confirmation": {
+    "Symbol": "MES.v.0",
+    "DataSource": "Databento",
+    "FirstBarUtc": "2024-01-01T23:00:00+00:00",
+    "LastBarUtc": "2026-07-14T00:15:00+00:00",
+    "BarCount": 894926,
+    "DuplicateCount": 0,
+    "MissingMinuteGaps": 36725,
+    "InvalidOhlcCount": 0,
+    "Timezone": "UTC",
+    "TimestampMode": "close-time",
+    "ContinuityNote": "Continuous symbology (stype_in=continuous). Underlying tradable mapping recorded when present; never fabricated.",
+    "UnderlyingMappingStatus": "Underlying tradable contract mapping not supplied by this CSV slice; continuous symbol used as-is (not fabricated).",
+    "CacheVersion": "databento-cache-1.0.0",
+    "DownloadedUtc": "2026-07-14T08:17:23.4550265+00:00",
+    "Warnings": [
+      "Detected 36725 intra-session missing minute slots (futures session gaps expected)."
+    ]
+  },
+  "primaryNormalizedPath": "C:\\Users\\manra\\OneDrive\\Desktop\\MBEdgeGuard\\data\\cache\\databento\\normalized\\MNQ_v_0-1m-continuous.csv",
+  "confirmationNormalizedPath": "C:\\Users\\manra\\OneDrive\\Desktop\\MBEdgeGuard\\data\\cache\\databento\\normalized\\MES_v_0-1m-continuous.csv",
+  "usedCacheOnly": false,
+  "costEstimate": {
+    "estimateStatus": "SUCCESS",
+    "estimatedCostUsd": 0.000146031380,
+    "estimateTimestampUtc": "2026-07-14T08:15:48.6709091+00:00",
+    "userConfirmed": false,
+    "maxCostUsd": 5.00,
+    "cacheRangeBeforeDownload": "MNQ.v.0: 2024-01-01 23:00:00Z \u2192 2026-07-14 00:07:00Z; MES.v.0: 2024-01-01 23:00:00Z \u2192 2026-07-14 00:07:00Z",
+    "perSymbol": [
+      {
+        "Symbol": "MNQ.v.0",
+        "RequestedStart": "2026-07-14",
+        "RequestedEnd": "2026-07-14",
+        "CacheCoverage": "2024-01-01 23:00:00Z \u2192 2026-07-14 00:07:00Z",
+        "UncachedRequestedRange": "2026-07-14 00:07:00Z \u2192 2026-07-14 00:15:47Z",
+        "FullyCached": false,
+        "EstimatedRows": 20,
+        "EstimatedUncompressedBytes": 1120,
+        "EstimatedCostUsd": 0.000073015690,
+        "EstimateSucceeded": true,
+        "EstimateError": null,
+        "CacheIntervalLabels": [
+          "2024-01-01 23:00:00Z \u2192 2026-07-14 00:07:00Z"
+        ],
+        "Intervals": [
+          {
+            "Start": "2026-07-14 00:07:00Z",
+            "EndExclusive": "2026-07-14 00:15:47Z",
+            "EstimatedCostUsd": 0.000073015690,
+            "EstimatedRows": 20,
+            "EstimatedUncompressedBytes": 1120,
+            "EstimateSucceeded": true,
+            "EstimateError": null
+          }
+        ]
+      },
+      {
+        "Symbol": "MES.v.0",
+        "RequestedStart": "2026-07-14",
+        "RequestedEnd": "2026-07-14",
+        "CacheCoverage": "2024-01-01 23:00:00Z \u2192 2026-07-14 00:07:00Z",
+        "UncachedRequestedRange": "2026-07-14 00:07:00Z \u2192 2026-07-14 00:15:47Z",
+        "FullyCached": false,
+        "EstimatedRows": 20,
+        "EstimatedUncompressedBytes": 1120,
+        "EstimatedCostUsd": 0.000073015690,
+        "EstimateSucceeded": true,
+        "EstimateError": null,
+        "CacheIntervalLabels": [
+          "2024-01-01 23:00:00Z \u2192 2026-07-14 00:07:00Z"
+        ],
+        "Intervals": [
+          {
+            "Start": "2026-07-14 00:07:00Z",
+            "EndExclusive": "2026-07-14 00:15:47Z",
+            "EstimatedCostUsd": 0.000073015690,
+            "EstimatedRows": 20,
+            "EstimatedUncompressedBytes": 1120,
+            "EstimateSucceeded": true,
+            "EstimateError": null
+          }
+        ]
+      }
+    ],
+    "dataset": "GLBX.MDP3",
+    "schema": "ohlcv-1m",
+    "dateRange": "2026-07-14 .. 2026-07-14",
+    "symbols": [
+      "MNQ.v.0",
+      "MES.v.0"
+    ],
+    "requestedRange": "2026-07-14 00:00:00Z \u2192 2026-07-15 00:00:00Z",
+    "effectiveRange": "2026-07-14 00:00:00Z \u2192 2026-07-14 00:15:47Z"
+  },
+  "note": "Continuous futures prices are unadjusted active-contract prices from Databento; rollover mapping is not fabricated."
+}

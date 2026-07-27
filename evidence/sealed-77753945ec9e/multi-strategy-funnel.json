@@ -1,0 +1,143 @@
+{
+  "barsScanned": 179191,
+  "byPattern": {
+    "VwapReclaim": {
+      "PatternId": "VwapReclaim",
+      "Observations": 358382,
+      "WatchingOrBuilding": 14326,
+      "ReadyCandidate": 28631,
+      "TriggerPending": 12589,
+      "Persisted": 12756,
+      "Fills": 7614,
+      "ResolvedOutcomes": 7614,
+      "RejectedSession": 0,
+      "RejectedRisk": 244808,
+      "RejectedRewardToRisk": 0,
+      "RejectedDirectionOrMes": 12858,
+      "RejectedOther": 57759,
+      "Blocked": 0,
+      "StatusCounts": {
+        "ReadyCandidate": 28631,
+        "Rejected": 315425,
+        "TriggerPending": 12589,
+        "Building": 1734,
+        "Watching": 3
+      },
+      "DefectNote": ""
+    },
+    "CompressionExpansion": {
+      "PatternId": "CompressionExpansion",
+      "Observations": 358382,
+      "WatchingOrBuilding": 25374,
+      "ReadyCandidate": 4069,
+      "TriggerPending": 24858,
+      "Persisted": 7364,
+      "Fills": 1179,
+      "ResolvedOutcomes": 1179,
+      "RejectedSession": 0,
+      "RejectedRisk": 250940,
+      "RejectedRewardToRisk": 0,
+      "RejectedDirectionOrMes": 9655,
+      "RejectedOther": 68344,
+      "Blocked": 0,
+      "StatusCounts": {
+        "TriggerPending": 24858,
+        "Rejected": 328939,
+        "ReadyCandidate": 4069,
+        "Building": 516
+      },
+      "DefectNote": ""
+    },
+    "RangeBreakoutRetest": {
+      "PatternId": "RangeBreakoutRetest",
+      "Observations": 358382,
+      "WatchingOrBuilding": 48595,
+      "ReadyCandidate": 0,
+      "TriggerPending": 11535,
+      "Persisted": 845,
+      "Fills": 0,
+      "ResolvedOutcomes": 0,
+      "RejectedSession": 0,
+      "RejectedRisk": 250940,
+      "RejectedRewardToRisk": 0,
+      "RejectedDirectionOrMes": 9655,
+      "RejectedOther": 49192,
+      "Blocked": 0,
+      "StatusCounts": {
+        "Building": 37060,
+        "Rejected": 309787,
+        "TriggerPending": 11535
+      },
+      "DefectNote": "Candidates persisted but zero fills \u2014 fill model / levels incomplete."
+    },
+    "TrendPullbackContinuation": {
+      "PatternId": "TrendPullbackContinuation",
+      "Observations": 358382,
+      "WatchingOrBuilding": 51811,
+      "ReadyCandidate": 0,
+      "TriggerPending": 2030,
+      "Persisted": 888,
+      "Fills": 0,
+      "ResolvedOutcomes": 0,
+      "RejectedSession": 0,
+      "RejectedRisk": 267800,
+      "RejectedRewardToRisk": 3508,
+      "RejectedDirectionOrMes": 12555,
+      "RejectedOther": 22708,
+      "Blocked": 0,
+      "StatusCounts": {
+        "Building": 45845,
+        "Rejected": 306571,
+        "Watching": 3936,
+        "TriggerPending": 2030
+      },
+      "DefectNote": "Candidates persisted but zero fills \u2014 fill model / levels incomplete."
+    },
+    "VwapRejection": {
+      "PatternId": "VwapRejection",
+      "Observations": 358382,
+      "WatchingOrBuilding": 24669,
+      "ReadyCandidate": 10167,
+      "TriggerPending": 15930,
+      "Persisted": 13617,
+      "Fills": 3642,
+      "ResolvedOutcomes": 3642,
+      "RejectedSession": 0,
+      "RejectedRisk": 284172,
+      "RejectedRewardToRisk": 5694,
+      "RejectedDirectionOrMes": 0,
+      "RejectedOther": 33680,
+      "Blocked": 0,
+      "StatusCounts": {
+        "Rejected": 323546,
+        "ReadyCandidate": 10167,
+        "TriggerPending": 15930,
+        "Building": 6659,
+        "Watching": 2080
+      },
+      "DefectNote": ""
+    },
+    "FailedBreakoutReversal": {
+      "PatternId": "FailedBreakoutReversal",
+      "Observations": 358382,
+      "WatchingOrBuilding": 10870,
+      "ReadyCandidate": 5199,
+      "TriggerPending": 10870,
+      "Persisted": 10769,
+      "Fills": 4560,
+      "ResolvedOutcomes": 4559,
+      "RejectedSession": 0,
+      "RejectedRisk": 259091,
+      "RejectedRewardToRisk": 6434,
+      "RejectedDirectionOrMes": 5338,
+      "RejectedOther": 71450,
+      "Blocked": 0,
+      "StatusCounts": {
+        "Rejected": 342313,
+        "TriggerPending": 10870,
+        "ReadyCandidate": 5199
+      },
+      "DefectNote": ""
+    }
+  }
+}
